@@ -189,7 +189,8 @@ function Engine(send,saved,local){
 }
 
 /* ---------- 연결 ---------- */
-const PRE='eongttung-baedal-', token=store.get('token')||rid(20);store.set('token',token);
+const PRE='eongttung-baedal-';let token=store.get('token',sessionStorage)||store.get('token')||rid(20);
+if(!store.get('token'))store.set('token',token);
 let mode='home',eng=null,peer=null,conn=null,code='',V=null,E={},alive=0,timers=[],opened=false;
 const peerOpts=window.__PEER_OPTS||{};
 const every=(f,ms)=>timers.push(setInterval(f,ms));
@@ -223,6 +224,8 @@ function host(name,saved){
         if(!m||typeof m!=='object')return;c.seen=Date.now();
         if(m.t==='ping')return c.send({t:'pong'});
         if(m.t==='hi'&&typeof m.token==='string'&&m.token.length>9){
+          const was=conns[ids[m.token]];
+          if(was&&was!==c&&was.open&&!m.re&&Date.now()-was.seen<9000)return c.send({t:'dup'}); // 같은 브라우저의 다른 탭
           id=ids[m.token]??=rid(6);const old=conns[id];conns[id]=c;if(old&&old!==c)old.close();
           if(!eng.join(id,m.name))c.send({t:'no',why:'방이 가득 찼어요. 12명까지 들어올 수 있어요.'});
         }else if(id&&conns[id]===c)eng.act(id,m);
@@ -235,7 +238,7 @@ function host(name,saved){
   every(()=>{for(const id in conns)if(Date.now()-(conns[id].seen||0)>14000)conns[id].close()},4000);
 }
 function join(c,name){
-  stop();mode='guest';code=c;store.set('room',code,sessionStorage);say('방을 찾는 중이에요.',0);let fails=0,busy=false;
+  let re=store.get('room',sessionStorage)===c;stop();mode='guest';code=c;store.set('room',code,sessionStorage);say('방을 찾는 중이에요.',0);let fails=0,busy=false;
   const link=()=>{
     if(mode!=='guest'||busy)return;busy=true;
     if(!peer||peer.destroyed){peer=new Peer(peerOpts);const me=peer;me.on('open',dial);me.on('error',e=>{if(peer!==me)return;lost(e.type)})}
@@ -244,8 +247,8 @@ function join(c,name){
   const dial=()=>{
     const k=conn=peer.connect(PRE+code,{reliable:true});
     const giveUp=setTimeout(()=>conn===k&&!k.open&&lost('timeout'),12000);
-    k.on('open',()=>{clearTimeout(giveUp);busy=false;fails=0;opened=true;alive=Date.now();say('');k.send({t:'hi',token,name});awake()});
-    k.on('data',m=>{if(conn===k){alive=Date.now();if(m&&typeof m==='object')recv(m)}});
+    k.on('open',()=>{clearTimeout(giveUp);busy=false;fails=0;opened=true;alive=Date.now();say('');k.send({t:'hi',token,name,re});awake()});
+    k.on('data',m=>{if(conn===k){alive=Date.now();if(m?.t==='dup'){token=rid(20);store.set('token',token,sessionStorage);k.send({t:'hi',token,name})}else if(m&&typeof m==='object'){re=true;recv(m)}}});
     k.on('close',()=>conn===k&&lost('close'));
   };
   const lost=why=>{
