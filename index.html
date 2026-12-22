@@ -127,7 +127,7 @@ dialog{border:2.5px solid var(--line);border-radius:20px;background:#fff;color:v
 <script>
 {
 'use strict';
-const VERSION='1.10'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
+const VERSION='1.11'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
 const $=q=>document.querySelector(q), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick=a=>a[Math.random()*a.length|0];
@@ -136,9 +136,7 @@ const shuffle=a=>{for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j
 const store={get(k,s=localStorage){try{return JSON.parse(s.getItem('eb-'+k))}catch{return null}},set(k,v,s=localStorage){try{v==null?s.removeItem('eb-'+k):s.setItem('eb-'+k,JSON.stringify(v))}catch{}}};
 let msgT;const say=(t,ms=3000)=>{$('#msg').textContent=t;clearTimeout(msgT);if(ms)msgT=setTimeout(()=>$('#msg').textContent='',ms)};
 
-/* ---------- 제시어: 앞말과 뒷말을 섞어 만든다 ---------- */
-const HOW='졸린,화난,춤추는,우산 쓴,헤엄치는,넘어진,감기 걸린,노래하는,하늘을 나는,부끄러운,운동하는,길을 잃은,선글라스 낀,이사 가는,배부른,깜짝 놀란,요리하는,스키 타는,낚시하는,청소하는,사랑에 빠진,줄넘기하는,지각한,거꾸로 선'.split(',');
-const WHO='문어,선인장,고구마,펭귄,소방관,눈사람,냉장고,기린,만두,고양이,할머니,로봇,수박,거북이,유령,달걀프라이,공룡,치과의사,붕어빵,고래,양말,택시,다람쥐,달팽이,코끼리,피아노,해적,당근,부엉이,식빵'.split(',');
+/* ---------- 제시어: 주제별 낱말 ---------- */
 const TOPICS={
   '동물':'강아지,토끼,호랑이,악어,두더지,낙타,캥거루,오리,박쥐,고슴도치,너구리,하마,개구리,문어,꽃게,해파리,돌고래,나비,무당벌레,거미,타조,앵무새,얼룩말,판다,뱀,돼지,닭,사슴,상어,다람쥐',
   '식물':'선인장,해바라기,장미,민들레,벚꽃,소나무,대나무,버섯,네잎클로버,튤립,단풍잎,도토리,연꽃,야자나무,강아지풀,나팔꽃,은행잎,솔방울,새싹,덩굴,갈대,무궁화,밤송이,수국,코스모스',
@@ -151,9 +149,8 @@ const TOPICS={
   '놀이와 운동':'축구,줄다리기,낚시,수영,스키,숨바꼭질,연날리기,줄넘기,씨름,양궁,볼링,윷놀이,농구,그네,시소,팽이,훌라후프,등산,탁구,딱지치기,비눗방울,가위바위보,눈싸움,보물찾기'
 };
 const pool=o=>{const t=Object.keys(TOPICS),on=t.filter(k=>o.topics?.includes(k));return(on.length?on:t).flatMap(k=>TOPICS[k].split(','))};
-const word=o=>o.level==='easy'?pick(pool(o)):pick(HOW)+' '+pick(WHO);
 // 세 개를 뽑되, 같은 판의 다른 사람과 되도록 겹치지 않게 한다
-const words=(o,used)=>{const s=new Set;for(let k=0;s.size<3;k++){const w=word(o);if(used.has(w)&&k<200)continue;s.add(w)}s.forEach(w=>used.add(w));return[...s]};
+const words=(o,used)=>{const s=new Set,l=pool(o);for(let k=0;s.size<3;k++){const w=pick(l);if(used.has(w)&&k<200)continue;s.add(w)}s.forEach(w=>used.add(w));return[...s]};
 
 /* ---------- 받은 데이터 검사 ---------- */
 const W=1200,H=900;
@@ -173,10 +170,12 @@ function cleanDraw(v){
   }return out;
 }
 
-const norm=s=>s.replace(/[\s.,!?~]/g,'').toLowerCase();
+const norm=s=>s.normalize('NFKC').replace(/[\s.,!?~]/g,'').toLowerCase();
+// 맞은 답인지: 띄어쓰기는 보지 않고, "개(강아지)"처럼 괄호로 함께 쓰면 둘 중 하나만 같아도 맞다
+const matches=(guess,answer)=>{const g=norm(guess),a=norm(answer),m=g.match(/^([^()]*)\(([^()]*)\)?$/);return!!a&&(g===a||!!m&&(m[1]===a||m[2]===a))};
 /* ---------- 진행 엔진: 방장 기기에서만 돈다 ---------- */
 function Engine(send,saved,local){
-  const G=saved||{phase:'lobby',players:[],order:[],opts:{draw:90,level:'fun',mode:'basic',topics:[]},gid:'',step:0,chains:[],done:{},words:{},show:null,likes:{},end:0};
+  const G=saved||{phase:'lobby',players:[],order:[],opts:{draw:90,mode:'basic',topics:[]},gid:'',step:0,chains:[],done:{},words:{},show:null,likes:{},end:0};
   const n=()=>G.order.length, nc=()=>local?1:n(), P=id=>G.players.find(p=>p.id===id);
   // 짝수 인원은 첫 그림도 말의 주인이 그려서, 언제나 '말'로 끝난다
   const shift=()=>n()%2?0:1, steps=()=>n()+shift();
@@ -188,10 +187,10 @@ function Engine(send,saved,local){
   const key=(c,i)=>G.gid+'-'+c+'-'+i;
   const holders=()=>Array.from({length:nc()},(_,c)=>holder(c,G.step));
   /* 점수: 원래 말을 맞힌 사람 2점, 그 그림을 그린 사람 1점, 마지막까지 맞으면 상자 주인 3점 */
-  const fine=c=>{const ch=G.chains[c];return norm(ch.at(-1).v)===norm(ch[0].v)||!!G.okay?.[c]};
+  const fine=c=>{const ch=G.chains[c];return matches(ch.at(-1).v,ch[0].v)||!!G.okay?.[c]};
   function points(c){
     const ch=G.chains[c],got={},add=(id,k)=>got[id]=(got[id]||0)+k;
-    ch.forEach((e,i)=>{if(e.k!=='g'||!(i===ch.length-1?fine(c):norm(e.v)===norm(ch[0].v)))return;add(e.by,2);for(let j=i-1;ch[j].k==='d';j--)add(ch[j].by,1)});
+    ch.forEach((e,i)=>{if(e.k!=='g'||!(i===ch.length-1?fine(c):matches(e.v,ch[0].v)))return;add(e.by,2);for(let j=i-1;ch[j].k==='d';j--)add(ch[j].by,1)});
     if(fine(c))add(ch[0].by,3);return got;
   }
   const round=()=>{const sum=Object.fromEntries(G.order.map(id=>[id,0]));G.chains.forEach((_,c)=>Object.entries(points(c)).forEach(([id,k])=>sum[id]+=k));return sum};
@@ -585,8 +584,8 @@ function localForm(){
 const MODES=[['basic','말과 그림','말을 그리고, 그림을 보고 다시 말로 적어요.'],['layer','겹쳐 그리기','한 장에 차례로 덧그리고, 마지막 사람이 무엇인지 맞혀요.'],['dark','깜깜 그리기','손을 떼면 내 선이 사라져요. 기억에 의지해 그려요.']];
 const seg3=(k,list,o,on)=>`<div class="row" role="group">${list.map(([x,t])=>`<button class="sm" data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${o[k]===x}" ${on?'':'disabled'}>${t}</button>`).join('')}</div>`;
 const TIMES=[30,60,90];
-const options=(o,on)=>`<div class="stack" id="opts"><b>놀이 방식</b>${seg3('mode',MODES,o,on)}<p>${MODES.find(m=>m[0]===o.mode)?.[2]||''}</p><b>그리는 시간</b>${seg3('draw',TIMES.map(n=>[n,n+'초']),o,on)}<b>제시어</b>${seg3('level',[['easy','쉬운 낱말'],['fun','엉뚱한 조합']],o,on)}${o.level==='easy'?`<b>낱말 주제 (여러 개 고를 수 있어요)</b><div class="row" role="group">${['',...Object.keys(TOPICS)].map(t=>`<button class="sm" data-a="topic" data-v="${t}" aria-pressed="${t?o.topics.includes(t):!o.topics.length}" ${on?'':'disabled'}>${t||'무작위'}</button>`).join('')}</div>${o.topics.length?'':'<p>모든 주제에서 섞어 뽑아요.</p>'}`:''}</div>`;
-let mineOpts={draw:90,level:'fun',mode:'basic',topics:[],...store.get('opts')};if(!TIMES.includes(mineOpts.draw))mineOpts.draw=90; // 예전에 고른 150초, 제한 없음
+const options=(o,on)=>`<div class="stack" id="opts"><b>놀이 방식</b>${seg3('mode',MODES,o,on)}<p>${MODES.find(m=>m[0]===o.mode)?.[2]||''}</p><b>그리는 시간</b>${seg3('draw',TIMES.map(n=>[n,n+'초']),o,on)}<b>낱말 주제 (여러 개 고를 수 있어요)</b><div class="row" role="group">${['',...Object.keys(TOPICS)].map(t=>`<button class="sm" data-a="topic" data-v="${t}" aria-pressed="${t?o.topics.includes(t):!o.topics.length}" ${on?'':'disabled'}>${t||'무작위'}</button>`).join('')}</div>${o.topics.length?'':'<p>모든 주제에서 섞어 뽑아요.</p>'}</div>`;
+let mineOpts={draw:90,mode:'basic',topics:[],...store.get('opts')};if(!TIMES.includes(mineOpts.draw))mineOpts.draw=90; // 예전에 고른 150초, 제한 없음
 let phase='';
 function render(){
   const v=V;if(!v)return;const boss=!!eng;
@@ -701,9 +700,9 @@ function end(v){
   const s='end'+v.gid+v.ok.join();if(screen===s)return likes(v);const again=screen.startsWith('end'+v.gid),y=again?scrollY:0,typing=again&&document.activeElement?.matches?.('.note-in')?document.activeElement.dataset.k:'';if(!again)opened2.clear();screen=s;
   const mine=myDrawings(v);let best=null;for(const k in v.likes)if(E[k]&&v.likes[k][0]>(best?.n||0))best={k,n:v.likes[k][0]};
   put(`<div class="show"><div class="top"><h2>배달 결과</h2></div>
-  <section class="res"><b>점수판</b><ol class="score">${v.score.map(p=>`<li><b>${1+v.score.filter(q=>q.total>p.total).length}등</b><span class="grow">${esc(p.name)}</span>${p.total!==p.now?`<span class="note">이번 판 +${p.now}</span>`:''}<strong>${p.total}점</strong></li>`).join('')}</ol><p class="note">원래 말을 맞힌 사람 2점, 그 그림을 그린 사람 1점, 마지막까지 맞으면 상자 주인 3점이에요.</p></section>${best?`<div class="stack"><b>가장 빵 터진 한 장</b><div id="best">${cardHTML(best.k,E[best.k])}</div></div>`:''}
+  <section class="res"><b>점수판</b><ol class="score">${v.score.map(p=>`<li><b>${1+v.score.filter(q=>q.total>p.total).length}등</b><span class="grow">${esc(p.name)}</span>${p.total!==p.now?`<span class="note">이번 판 +${p.now}</span>`:''}<strong>${p.total}점</strong></li>`).join('')}</ol><p class="note">원래 말을 맞힌 사람 2점, 그 그림을 그린 사람 1점, 마지막까지 맞으면 상자 주인 3점이에요. 개(강아지)처럼 괄호로 함께 써도 맞아요.</p></section>${best?`<div class="stack"><b>가장 빵 터진 한 장</b><div id="best">${cardHTML(best.k,E[best.k])}</div></div>`:''}
   ${mine.length?`<section class="res"><div class="row"><b class="grow">${mode==='local'?'우리가 그린 그림':'내가 그린 그림'}</b>${mine.length>1?'<button class="sm go" data-a="savemine">모두 저장</button>':''}</div><div class="mine">${mine.map(k=>`<figure><canvas data-k="${k}"></canvas><button class="sm" data-a="savemine" data-k="${k}">${mode==='local'?esc(E[k].name)+' 그림 저장':'내 그림 저장'}</button></figure>`).join('')}</div></section>`:''}
-  ${v.lens.map((n,c)=>{const a=E[`${v.gid}-${c}-0`],z=E[`${v.gid}-${c}-${n-1}`];if(!a||!z)return'';const ok=v.ok[c],same=norm(a.v)===norm(z.v);return`<section class="res"><div class="row"><b class="grow">${esc(v.owners[c])}의 상자</b><span class="tag ${ok?'ok':''}">${ok?'무사 배달':'엉뚱 배달'}</span></div><div class="big" style="font-size:25px;line-height:1.25">${esc(a.v)} → ${esc(z.v)}</div><div class="row"><button class="sm" data-a="unfold" data-c="${c}" aria-expanded="false">펼쳐 보기</button><button class="sm" data-a="save" data-c="${c}">상자 통째로 저장</button>${eng&&!same?`<button class="sm" data-a="accept" data-c="${c}">${ok?'정답 인정 취소':'정답으로 인정'}</button>`:''}</div><div class="inside stack" data-c="${c}"></div></section>`}).join('')}</div>
+  ${v.lens.map((n,c)=>{const a=E[`${v.gid}-${c}-0`],z=E[`${v.gid}-${c}-${n-1}`];if(!a||!z)return'';const ok=v.ok[c],same=matches(z.v,a.v);return`<section class="res"><div class="row"><b class="grow">${esc(v.owners[c])}의 상자</b><span class="tag ${ok?'ok':''}">${ok?'무사 배달':'엉뚱 배달'}</span></div><div class="big" style="font-size:25px;line-height:1.25">${esc(a.v)} → ${esc(z.v)}</div><div class="row"><button class="sm" data-a="unfold" data-c="${c}" aria-expanded="false">펼쳐 보기</button><button class="sm" data-a="save" data-c="${c}">상자 통째로 저장</button>${eng&&!same?`<button class="sm" data-a="accept" data-c="${c}">${ok?'정답 인정 취소':'정답으로 인정'}</button>`:''}</div><div class="inside stack" data-c="${c}"></div></section>`}).join('')}</div>
   <div class="bar">${eng?'<button data-a="again">한 판 더</button>':'<span>방장이 다음 판을 열 수 있어요</span>'}</div>`);
   if(best&&E[best.k].k==='d')(y?still:replay)($('#best canvas'),E[best.k].v);document.querySelectorAll('.mine canvas').forEach(c=>still(c,E[c.dataset.k].v,600));opened2.forEach(unfold);likes(v);if(y)scrollTo(0,y);if(typing){const t=$(`.note-in[data-k="${typing}"]`);t?.focus({preventScroll:true});t?.setSelectionRange(t.value.length,t.value.length)}
 }
