@@ -101,6 +101,7 @@ canvas.pad{touch-action:none;cursor:crosshair}
 <script>
 {
 'use strict';
+const VERSION='1.3'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
 const $=q=>document.querySelector(q), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick=a=>a[Math.random()*a.length|0];
@@ -153,7 +154,7 @@ function Engine(send,saved,local){
   }
   const round=()=>{const sum=Object.fromEntries(G.order.map(id=>[id,0]));G.chains.forEach((_,c)=>Object.entries(points(c)).forEach(([id,k])=>sum[id]+=k));return sum};
   function view(id){
-    const v={phase:G.phase,me:id,gid:G.gid,step:G.step,steps:n()?steps():0,opts:G.opts,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,host:p.host,watch:!!p.watch,in:G.order.includes(p.id)}))};
+    const v={ver:VERSION,phase:G.phase,me:id,gid:G.gid,step:G.step,steps:n()?steps():0,opts:G.opts,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,host:p.host,watch:!!p.watch,in:G.order.includes(p.id)}))};
     if(G.phase==='play'){
       const c=taskOf(id);if(!G.order.includes(id)){v.board=G.chains.map(c=>c.length);v.owners=G.chains.map((_,c)=>P(holder(c,0))?.name||'')}
       v.wait=holders().filter(h=>!G.done[h]);v.left=G.end?Math.max(0,G.end-Date.now()):null;v.kind=kind(G.step);v.turn=P(holder(0,G.step))?.name;
@@ -431,7 +432,7 @@ function home(){
   <label>내 이름<input id="name" maxlength="10" autocomplete="off" value="${esc(store.get('name')||'')}"></label>
   ${q?'':'<button class="go" data-a="host">새 방 만들기</button>'}
   <div class="row"><input id="code" class="grow" style="width:auto" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드" value="${esc(q.toUpperCase().slice(0,4))}"><button data-a="join" class="${q?'go':''}">들어가기</button><button data-a="joinwatch">관찰하기</button></div>
-  <div class="row"><button class="sm" data-a="localform">기기 하나로 돌려 하기</button></div></div></div>`);
+  <div class="row"><button class="sm" data-a="localform">기기 하나로 돌려 하기</button><span class="note">버전 ${VERSION}</span></div></div></div>`);
 }
 function localForm(){
   screen='localform';put(`<div class="col"><h2>기기 하나로 돌려 하기</h2><p>상자 하나를 앉은 순서대로 넘겨요. 3명부터 할 수 있어요.</p><div class="stack" id="names">${(store.get('names')||['','','','']).map((n,i)=>`<input id="n${i}" maxlength="10" autocomplete="off" aria-label="${i+1}번째 사람 이름" placeholder="${i+1}번째 사람" value="${esc(n)}">`).join('')}</div>
@@ -448,7 +449,7 @@ function render(){
     <h2>${n}명 모였어요${w?`, 관찰 ${w}명`:''}</h2>${people(v)}
     <div class="row" role="group" aria-label="내 역할"><button class="sm" data-a="role" data-v="" aria-pressed="${!mine.watch}">나도 할래요</button><button class="sm" data-a="role" data-v="1" aria-pressed="${!!mine.watch}">관찰만 할래요</button></div>
     <div class="stack"><b>놀이 방식</b>${seg('mode',MODES)}<p>${MODES.find(m=>m[0]===v.opts.mode)?.[2]||''}</p><b>그리는 시간</b>${seg('draw',[[60,'60초'],[90,'90초'],[150,'150초'],[0,'제한 없음']])}<b>제시어</b>${seg('level',[['easy','쉬운 낱말'],['fun','엉뚱한 조합']])}</div>
-    ${boss?`<button class="go" data-a="start" ${n<3?'disabled':''}>${n<3?'3명부터 시작할 수 있어요':'시작하기'}</button><p class="note">게임이 끝날 때까지 이 화면을 켜 두세요. 방장이 나가면 모두 멈춰요.</p>`:'<p>방장이 시작하면 바로 넘어가요.</p>'}</div>`);
+    ${boss?`<button class="go" data-a="start" ${n<3?'disabled':''}>${n<3?'3명부터 시작할 수 있어요':'시작하기'}</button><p class="note">게임이 끝날 때까지 이 화면을 켜 두세요. 방장이 나가면 모두 멈춰요.</p>`:'<p>방장이 시작하면 바로 넘어가요.</p>'}<p class="note">버전 ${VERSION}${v.ver===VERSION?'':'. 방장과 버전이 달라요. 모두 새로고침해 주세요.'}</p></div>`);
     return;
   }
   if(v.phase==='play')return play(v);
