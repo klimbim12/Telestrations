@@ -127,7 +127,7 @@ dialog{border:2.5px solid var(--line);border-radius:20px;background:#fff;color:v
 <script>
 {
 'use strict';
-const VERSION='1.11'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
+const VERSION='1.12'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
 const $=q=>document.querySelector(q), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick=a=>a[Math.random()*a.length|0];
@@ -170,6 +170,7 @@ function cleanDraw(v){
   }return out;
 }
 
+const REVEAL=10; // 정답 공개까지 기다리는 시간(초)
 const norm=s=>s.normalize('NFKC').replace(/[\s.,!?~]/g,'').toLowerCase();
 // 맞은 답인지: 띄어쓰기는 보지 않고, "개(강아지)"처럼 괄호로 함께 쓰면 둘 중 하나만 같아도 맞다
 const matches=(guess,answer)=>{const g=norm(guess),a=norm(answer),m=g.match(/^([^()]*)\(([^()]*)\)?$/);return!!a&&(g===a||!!m&&(m[1]===a||m[2]===a))};
@@ -263,7 +264,7 @@ function Engine(send,saved,local){
       }
     },
     skip(){if(G.phase!=='play')return;holders().forEach(h=>put(h,null));advance();push()},
-    next(){if(G.phase!=='show')return;const s=G.show,last=G.chains[s.c].length-1;if(s.i<last){if(++s.i===last)s.at=Date.now()+5000}else if(!s.open)return;else if(s.c<G.chains.length-1)G.show={c:s.c+1,i:1};else G.phase='end';push()},
+    next(){if(G.phase!=='show')return;const s=G.show,last=G.chains[s.c].length-1;if(s.i<last){if(++s.i===last)s.at=Date.now()+REVEAL*1000}else if(!s.open)return;else if(s.c<G.chains.length-1)G.show={c:s.c+1,i:1};else G.phase='end';push()},
     accept(c){if(G.phase!=='end'||!G.chains[c])return;(G.okay??={})[c]=!G.okay[c];push()},
     bye(id){const p=P(id);if(!p)return;p.gone=true;p.on=false;if(G.phase==='play'){put(id,null);advance()}if(G.phase==='lobby')G.players=G.players.filter(q=>q.on);push()},
     lobby(){if(G.phase==='end')return api.again();if(G.phase==='lobby')return;G.phase='lobby';G.end=0;G.players=G.players.filter(p=>p.on);push()},
@@ -682,7 +683,7 @@ function show(v){
   const typing=()=>document.activeElement?.matches?.('.note-in'),look=el=>typing()||requestAnimationFrame(()=>el.scrollIntoView({block:el.classList.contains('pic')?'start':'center',behavior:'smooth'}));
   for(let j=box.querySelectorAll('.card').length+1;j<=i&&!$('#wait');j++){const k=`${v.gid}-${c}-${j}`,e=E[k];if(!e)break;box.insertAdjacentHTML('beforeend',cardHTML(k,e));const el=box.lastElementChild;if(e.k==='d')replay(el.querySelector('canvas'),e.v);if(j>1)look(el)}
   if(i===v.lens[c]-1){ // 마지막 장까지 열었으면 정답을 기다린다
-    if(!$('#wait')){box.insertAdjacentHTML('beforeend','<div id="wait"><p class="big">정답은 <b id="five">5</b>초 뒤에 공개돼요</p><p>기다리는 동안 댓글을 남겨 보세요.</p></div>')}
+    if(!$('#wait')){box.insertAdjacentHTML('beforeend',`<div id="wait"><p class="big">정답은 <b id="five">${REVEAL}</b>초 뒤에 공개돼요</p><p>기다리는 동안 댓글을 남겨 보세요.</p></div>`)}
     const k=`${v.gid}-${c}-0`,w=$('#wait');if(v.show.open&&E[k]&&!w.dataset.open){w.dataset.open=1;w.innerHTML='<p class="big">정답은</p>'+cardHTML(k,E[k]);look(w)}
   }
   if($('#next'))$('#next').disabled=i===v.lens[c]-1&&!v.show.open,$('#next').textContent=$('#next').disabled?'곧 정답이 나와요':i<v.lens[c]-1?'다음 장 열기':c<v.lens.length-1?'다음 상자':'결과 보기';
