@@ -64,11 +64,12 @@ canvas.pad{touch-action:none;cursor:crosshair}
 .pal .c{width:38px;height:38px;min-height:0;border-radius:50%}
 .pal .c[aria-pressed=true]{box-shadow:0 0 0 2px var(--sun),0 0 0 5px var(--ink)}
 .ops{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.ops :nth-child(n+3){grid-column:1/-1}
-.sizes{position:absolute;right:calc(100% + 8px);top:0;z-index:3;display:flex;gap:6px;background:var(--ink);padding:8px;border-radius:16px}.sizes[hidden]{display:none}.sizes{flex-wrap:wrap;width:286px}.kinds{display:flex;gap:6px;width:100%}.sizes .kinds button{flex:1;width:auto;font-size:17px}
+.sizes{position:absolute;right:calc(100% + 8px);top:0;z-index:3;display:flex;gap:6px;background:var(--ink);padding:8px;border-radius:16px}.sizes[hidden]{display:none}.sizes{flex-wrap:wrap;width:286px}#tune{align-items:center}#tune button{width:100%;font-size:17px}#tune button[aria-pressed=false]{background:#fff}#tune label{color:#fff;display:flex;align-items:center;gap:10px;width:100%;padding:0 6px;white-space:nowrap}#tune span{min-width:28px}#tuneVol{flex:1;min-height:44px;padding:0;border:0;background:none;accent-color:var(--sun);touch-action:none}
+.kinds{display:flex;gap:6px;width:100%}.sizes .kinds button{flex:1;width:auto;font-size:17px}
 .sizes button{width:48px;height:48px;display:grid;place-items:center}.sizes i{display:block;border-radius:50%;background:var(--ink)}.sizes button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
-@media(orientation:portrait){.play{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}.tools{width:100%;max-width:760px;margin:auto;gap:10px}.kit{grid-template-columns:repeat(5,1fr)}.kit [data-i="3"]{grid-column:auto;grid-template-columns:none}.pal{grid-template-columns:repeat(6,1fr)}.ops{grid-template-columns:1fr 1fr 1.6fr 1.6fr}.ops :nth-child(n+3){grid-column:auto}.sizes{right:auto;left:0;top:auto;bottom:calc(100% + 8px)}}
+@media(orientation:portrait){.play{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}.tools{width:100%;max-width:760px;margin:auto;gap:10px}.kit{grid-template-columns:repeat(5,1fr)}.kit [data-i="3"]{grid-column:auto;grid-template-columns:none}.pal{grid-template-columns:repeat(6,1fr)}.ops{grid-template-columns:1fr 1fr 1fr 1.6fr 1.6fr}.ops :nth-child(n+3){grid-column:auto}.sizes{right:auto;left:0;top:auto;bottom:calc(100% + 8px)}}
 @media(orientation:portrait) and (min-width:600px){.pal{grid-template-columns:repeat(12,1fr)}}
-@media(max-height:620px) and (orientation:landscape){.tools{width:252px;gap:8px}.kit{grid-template-columns:repeat(5,1fr);gap:4px}.kit button{font-size:13px}.kit svg{width:17px;height:21px}.tools .kit [data-i="3"]{grid-column:auto;grid-template-columns:none}.pal{grid-template-columns:repeat(6,1fr)}.ops{grid-template-columns:repeat(2,1fr)}.ops :nth-child(n+3){grid-column:auto}}
+@media(max-height:620px) and (orientation:landscape){.tools{width:252px;gap:8px}.kit{grid-template-columns:repeat(5,1fr);gap:4px}.kit button{font-size:13px}.kit svg{width:17px;height:21px}.tools .kit [data-i="3"]{grid-column:auto;grid-template-columns:none}.pal{grid-template-columns:repeat(6,1fr)}.ops{grid-template-columns:repeat(6,1fr)}.tools .ops button{grid-column:span 2}.tools .ops :nth-child(n+4){grid-column:span 3}}
 .score{list-style:none;margin:0;padding:0;display:grid}.score li{display:flex;align-items:center;gap:14px;padding:9px 0;border-top:2px solid #dfe3f3}.score strong{font:400 27px/1 Jua,sans-serif}.score .grow{flex:1}
 .talk{display:grid;gap:8px}.talk .note-in{width:auto;min-height:44px;padding:7px 14px;font-size:17px}.res .card{border-top:2px solid #dfe3f3;padding-top:14px}.res .card canvas,.res .card .say:not(.w){border:2px solid #dfe3f3}
 .notes{list-style:none;margin:0;padding:0;display:grid;gap:6px;justify-items:start}.notes:empty{display:none}.notes li{background:#fff3c4;border-radius:4px 14px 14px 14px;padding:6px 14px}
@@ -108,7 +109,7 @@ dialog{border:2.5px solid var(--line);border-radius:20px;background:#fff;color:v
 <script>
 {
 'use strict';
-const VERSION='1.6'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
+const VERSION='1.7'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
 const $=q=>document.querySelector(q), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick=a=>a[Math.random()*a.length|0];
@@ -330,7 +331,7 @@ function local(names){
   const cur=()=>{const G=eng?.G;return G&&G.phase==='play'?G.order[(G.step?G.step-(G.order.length%2?0:1):0)%G.order.length]:'p0'};
   names.forEach((n,i)=>eng.join('p'+i,n,i===0));eng.opts(mineOpts);eng.start();every(()=>eng.tick(),250);awake();
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){awake();if(mode==='host'&&peer?.disconnected&&!peer.destroyed)peer.reconnect()}});
+document.addEventListener('visibilitychange',()=>{musicTick();if(document.visibilityState==='visible'){awake();if(mode==='host'&&peer?.disconnected&&!peer.destroyed)peer.reconnect()}});
 
 /* ---------- 그림 그리기 ---------- */
 const K=4/3;
@@ -490,6 +491,49 @@ try{cv.setPointerCapture(e.pointerId)}catch{}
   return api;
 }
 
+/* ---------- 오르골: 정해진 곡 없이 그 자리에서 새로 지어 연주한다 ---------- */
+const tune={on:true,vol:45,...store.get('music')};
+const box={ac:null,out:null,at:0,bar:0,playing:false,song:null};
+const NOTE=n=>261.63*2**(([0,2,4,5,7,9,11][((n%7)+7)%7]+12*Math.floor(n/7))/12); // 도부터 센 음이름을 진동수로
+function pluck(f,t,v,len=1.7){ // 금속 빗살 하나를 튕기는 소리
+  for(const[m,a,d]of[[1,1,len],[2,.22,len*.5],[4.07,.16,.22],[6.9,.05,.09]]){
+    if(f*m>9000)continue;const o=box.ac.createOscillator(),g=box.ac.createGain();o.frequency.value=f*m;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*a,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(box.out);o.start(t);o.stop(t+d+.02)}
+}
+function compose(){ // 여덟 마디: 짧은 가락 두 개를 화음에 맞춰 옮겨 가며 되풀이한다
+  const beats=[[0,1,2],[0,1,1.5,2],[0,.5,1,2],[0,1.5,2]],motif=()=>{let n=pick([0,2,4]);return pick(beats).map((b,i)=>[b,i?n+=pick([-2,-1,-1,1,1,2]):n])};
+  const a=motif(),b=motif(),c=motif(),chords=pick([[0,5,3,4,0,5,4,0],[0,2,3,0,5,3,4,0],[0,3,0,4,5,3,4,0]]);
+  return{chords,bars:[a,b,a,c,a,b,c,[[0,0]]]};
+}
+function musicTick(){
+  const want=tune.on&&tune.vol>0&&!!$('#pad')&&document.visibilityState==='visible',ac=box.ac;
+  if(!ac||ac.state!=='running'&&!box.playing)return;
+  if(want&&!box.playing){
+    box.playing=true;box.bar=0;box.song=compose();box.at=ac.currentTime+.25;box.out=ac.createGain();box.out.connect(box.vol);
+  }else if(!want&&box.playing){
+    box.playing=false;const o=box.out;o.gain.setTargetAtTime(0,ac.currentTime,.12);setTimeout(()=>o.disconnect(),1200);
+  }
+  if(!box.playing)return;
+  if(box.at<ac.currentTime)box.at=ac.currentTime+.1;
+  const B=.54; // 한 박의 길이(초), 세 박자
+  while(box.at<ac.currentTime+1){
+    const k=box.bar%8,ch=box.song.chords[k],t=box.at,low=ch>3?ch-7:ch,last=k===7;
+    pluck(NOTE(low-7),t,.2,2.2);if(!last){pluck(NOTE(low+2),t+B,.09);pluck(NOTE(low+4),t+2*B,.09)}
+    for(const[b,n]of box.song.bars[k]){let m=ch+n+7;while(m>16)m-=7;while(m<5)m+=7;pluck(NOTE(m),t+b*B+Math.random()*.012,.2+(b?0:.06),last?2.6:1.7)}
+    box.at+=3*B;if(++box.bar%16===0)box.song=compose();
+  }
+}
+const setVol=()=>box.vol&&box.vol.gain.setTargetAtTime((tune.vol/100)**2*1.6,box.ac.currentTime,.03);
+// 아이패드는 손이 닿은 순간에만 소리를 켤 수 있다
+const wakeSound=()=>{try{
+  if(!box.ac){box.ac=new(window.AudioContext||window.webkitAudioContext)();box.vol=box.ac.createGain();box.vol.gain.value=0;const c=box.ac.createDynamicsCompressor();box.vol.connect(c).connect(box.ac.destination);setVol()}
+  if(box.ac.state!=='running')box.ac.resume()}catch{}};
+for(const e of['pointerup','click','keydown'])addEventListener(e,wakeSound,true);
+function tuneUI(){
+  const b=$('#tuneOn');if(!b)return;b.textContent=tune.on?'음악 켜짐':'음악 꺼짐';b.setAttribute('aria-pressed',tune.on);$('#tuneVol').disabled=!tune.on;$('#tuneNum').textContent=tune.vol;$('[data-a=tune]').innerHTML=tune.on&&tune.vol?'음악':'<s>음악</s>';
+}
+const saveTune=()=>{store.set('music',tune);setVol();tuneUI();musicTick()};
+
 /* ---------- 화면 ---------- */
 let screen='',curtain='';
 const COURIER=`<svg viewBox="0 0 520 380" role="img" aria-label="상자를 집처럼 짊어진 달팽이 배달부">
@@ -552,7 +596,7 @@ const ICON=[
 const RUB=svg('<path d="M4 24c0-14 6-20 12-18s8 10 4 14-10 0-9-5" fill="none" stroke="#f2553a" stroke-dasharray="4 3"/><path d="M12 19h13v12H12z" fill="#1e9bd7"/>');
 const kitBtn=(t,i)=>`<button data-a="tool" data-i="${i}" aria-pressed="false">${ICON[i===3?4:i]}<span>${t.n}</span></button>`;
 function kitSync(){const o=Pad.o;$('.tools').style.setProperty('--c',COLORS[o.c]);document.querySelectorAll('[data-a=tool]').forEach(b=>b.setAttribute('aria-pressed',!o.fill&&+b.dataset.i===o.b));$('[data-a=paint]').setAttribute('aria-pressed',o.fill);const e=$('.kit [data-i="3"]');e.querySelector('svg').outerHTML=o.whole?RUB:ICON[4];e.setAttribute('aria-label',o.whole?'지우개, 대상 지우개':'지우개, 픽셀 지우개')}
-function sizes(b){const box=$('#sizes'),e=b===3;box.innerHTML=(e?`<div class="kinds" role="group" aria-label="지우개 종류"><button data-a="rub" data-v="1" aria-pressed="${Pad.o.whole}">대상 지우개</button><button data-a="rub" data-v="" aria-pressed="${!Pad.o.whole}">픽셀 지우개</button></div>`:'')+(e&&Pad.o.whole?'':PENS[b].s.map((n,i)=>{const d=Math.max(4,Math.min(34,n*(b===3?.3:.72)));return`<button data-a="size" data-i="${i}" aria-label="${PENS[b].n} 굵기 ${i+1}" aria-pressed="${Pad.o.w[b]===i}"><i style="width:${d}px;height:${d}px"></i></button>`}).join(''));box.hidden=false}
+function sizes(b){const box=$('#sizes'),e=b===3;$('#tune').hidden=true;box.innerHTML=(e?`<div class="kinds" role="group" aria-label="지우개 종류"><button data-a="rub" data-v="1" aria-pressed="${Pad.o.whole}">대상 지우개</button><button data-a="rub" data-v="" aria-pressed="${!Pad.o.whole}">픽셀 지우개</button></div>`:'')+(e&&Pad.o.whole?'':PENS[b].s.map((n,i)=>{const d=Math.max(4,Math.min(34,n*(b===3?.3:.72)));return`<button data-a="size" data-i="${i}" aria-label="${PENS[b].n} 굵기 ${i+1}" aria-pressed="${Pad.o.w[b]===i}"><i style="width:${d}px;height:${d}px"></i></button>`}).join(''));box.hidden=false}
 function play(v){
   const id=v.gid+v.step;
   if(mode==='local'&&curtain!==id){
@@ -574,9 +618,9 @@ function play(v){
   }else{
     const saved=store.get('draft',sessionStorage);
     put(`<div class="play"><div class="top"><div class="big">${v.task.base?'앞 그림에 덧그려요. 무엇인지는 비밀이에요':esc(v.task.text)}</div><div class="row" style="flex-wrap:nowrap"><div class="clock" id="clock"></div>${sub}</div></div><div class="area"><canvas class="pad" id="pad"></canvas></div>
-    <div class="tools"><div class="kit">${PENS.slice(0,3).map(kitBtn).join('')}<button data-a="paint" aria-pressed="false">${ICON[3]}<span>물감</span></button>${kitBtn(PENS[3],3)}</div><div class="pal">${COLORS.map((c,i)=>`<button class="c" data-a="color" data-i="${i}" style="background:${c}" aria-label="${CN[i]}" aria-pressed="${i===0}"></button>`).join('')}</div><div class="ops"><button data-a="undo">취소</button><button data-a="redo">다시</button><button data-a="clear">모두 지우기</button><button id="pen" data-a="pen" aria-pressed="${penOnly}">펜만 인식</button></div><div class="sizes" id="sizes" role="group" aria-label="굵기" hidden></div></div></div>`,true);
+    <div class="tools"><div class="kit">${PENS.slice(0,3).map(kitBtn).join('')}<button data-a="paint" aria-pressed="false">${ICON[3]}<span>물감</span></button>${kitBtn(PENS[3],3)}</div><div class="pal">${COLORS.map((c,i)=>`<button class="c" data-a="color" data-i="${i}" style="background:${c}" aria-label="${CN[i]}" aria-pressed="${i===0}"></button>`).join('')}</div><div class="ops"><button data-a="undo">취소</button><button data-a="redo">다시</button><button data-a="tune" aria-label="음악과 볼륨">음악</button><button data-a="clear">모두 지우기</button><button id="pen" data-a="pen" aria-pressed="${penOnly}">펜만 인식</button></div><div class="sizes" id="sizes" role="group" aria-label="굵기" hidden></div><div class="sizes" id="tune" role="group" aria-label="음악" hidden><button id="tuneOn" data-a="tuneon"></button><label>볼륨 <span id="tuneNum"></span><input type="range" id="tuneVol" min="0" max="100" step="5" value="${tune.vol}"></label></div></div></div>`,true);
     Pad=pad($('#pad'),saved?.id===id?cleanDraw(saved.d):[],d=>store.set('draft',{id,d},sessionStorage),v.task.base||[],v.opts.mode==='dark');
-    Pad.ondown=()=>$('#sizes').hidden=true;kitSync();
+    Pad.ondown=()=>{$('#sizes').hidden=$('#tune').hidden=true};tuneUI();kitSync();
     Pad.onpen=()=>$('#pen')?.setAttribute('aria-pressed',true);
   }
   tickClock();
@@ -603,7 +647,7 @@ function tickClock(){
   const l=V.left-(performance.now()-V.at),s=Math.max(0,Math.ceil(l/1000));c.textContent=s;c.classList.toggle('hot',s<=10);
   const id=V.gid+V.step;if(l<=0&&V.task&&autoId!==id&&screen==='task'+id&&(eng||conn?.open)){autoId=id;submit()}
 }
-setInterval(()=>{tickClock();const f=$('#five');if(f&&V?.left!=null)f.textContent=Math.max(1,Math.ceil((V.left-(performance.now()-V.at))/1000))},200);
+setInterval(()=>{tickClock();musicTick();const f=$('#five');if(f&&V?.left!=null)f.textContent=Math.max(1,Math.ceil((V.left-(performance.now()-V.at))/1000))},200);
 const noteDraft={}; // 쓰던 댓글은 화면이 바뀌어도 남는다
 const cardHTML=(k,e)=>`<article class="card" data-key="${k}"><div class="who"><span>${esc(e.name)}${e.k==='w'?'의 말':e.k==='d'?'의 그림':'의 추측'}</span><button class="sm like" data-a="like" data-k="${k}" aria-pressed="false">빵 터짐 <b>0</b></button></div>${e.k==='d'?'<canvas></canvas>':`<div class="say ${e.k}">${esc(e.v)}</div>`}<div class="talk"><ul class="notes"></ul><div class="row"><input class="grow note-in" data-k="${k}" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="댓글 달기" aria-label="${esc(e.name)}에게 댓글" value="${esc(noteDraft[k]||'')}"><button class="sm" data-a="note" data-k="${k}">남기기</button></div></div></article>`;
 function likes(v){document.querySelectorAll('.like').forEach(b=>{const[n,m]=v.likes[b.dataset.k]||[0,false];b.setAttribute('aria-pressed',m);b.lastElementChild.textContent=n});
@@ -671,6 +715,8 @@ const A={
   rub(b){Pad.o.whole=!!b.dataset.v;kitSync();if(Pad.o.whole){$('#sizes').hidden=true;say('지울 그림을 탭하거나 문지르세요.')}else sizes(3)},
   size(b){Pad.o.w[Pad.o.b]=+b.dataset.i;mark(b);$('#sizes').hidden=true},
   paint(){const o=Pad.o;if(o.b===3)o.b=o.last||0;o.fill=true;$('#sizes').hidden=true;kitSync();say('닫힌 도형은 탭하고, 다른 곳은 둘러 그리면 채워져요.',4000)},
+  tune(){const t=$('#tune');$('#sizes').hidden=true;t.hidden=!t.hidden},
+  tuneon(){tune.on=!tune.on;if(tune.on&&!tune.vol){tune.vol=45;$('#tuneVol').value=45}saveTune()},
   undo(){Pad.undo()},redo(){Pad.redo()},
   clear(){if(Date.now()-sure<2500){Pad.clear();sure=0}else{sure=Date.now();say('한 번 더 누르면 모두 지워요.',2400)}},
   pen(b){penOnly=!penOnly;b.setAttribute('aria-pressed',penOnly)},
@@ -708,7 +754,7 @@ const mark=b=>document.querySelectorAll(`[data-a=${b.dataset.a}]`).forEach(x=>x.
 const nameOf=()=>{const n=text($('#name').value,10);if(!n){say('이름을 먼저 적어 주세요.');$('#name').focus();return''}store.set('name',n);return n};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.tagName==='INPUT'){if(e.target.matches('.note-in'))return A.note(e.target.nextElementSibling);if(e.target.id==='ans')A.submit();else if(e.target.id==='code')A.join()}});
-document.addEventListener('input',e=>{if(e.target.matches('.note-in'))noteDraft[e.target.dataset.k]=e.target.value});
+document.addEventListener('input',e=>{if(e.target.id==='tuneVol'){tune.vol=+e.target.value;saveTune()}if(e.target.matches('.note-in'))noteDraft[e.target.dataset.k]=e.target.value});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 /* 새로고침해도 하던 방으로 돌아온다 */
