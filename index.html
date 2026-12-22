@@ -70,6 +70,11 @@ canvas.pad{touch-action:none;cursor:crosshair}
 @media(orientation:portrait) and (min-width:600px){.pal{grid-template-columns:repeat(12,1fr)}}
 @media(max-height:620px) and (orientation:landscape){.tools{width:252px;gap:8px}.kit{grid-template-columns:repeat(5,1fr);gap:4px}.kit button{font-size:13px}.kit svg{width:17px;height:21px}.tools .kit [data-i="3"]{grid-column:auto;grid-template-columns:none}.pal{grid-template-columns:repeat(6,1fr)}.ops{grid-template-columns:repeat(2,1fr)}.ops :nth-child(n+3){grid-column:auto}}
 .score{list-style:none;margin:0;padding:0;display:grid}.score li{display:flex;align-items:center;gap:14px;padding:9px 0;border-top:2px solid #dfe3f3}.score strong{font:400 27px/1 Jua,sans-serif}.score .grow{flex:1}
+.talk{display:grid;gap:8px}.talk .note-in{width:auto;min-height:44px;padding:7px 14px;font-size:17px}.res .card{border-top:2px solid #dfe3f3;padding-top:14px}.res .card canvas,.res .card .say:not(.w){border:2px solid #dfe3f3}
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:6px;justify-items:start}.notes:empty{display:none}.notes li{background:#fff3c4;border-radius:4px 14px 14px 14px;padding:6px 14px}
+.notes button{font-size:14px;border:0;background:none;min-height:36px;padding:2px 4px 2px 10px;text-decoration:underline}
+#wait{background:var(--blue);color:#fff;border-radius:16px;padding:18px 20px;display:grid;gap:8px}#wait .big{font-size:28px;line-height:1.2}#wait .say{background:var(--sun);color:var(--ink)}#wait .notes{color:var(--ink)}
+.inside:empty{display:none}
 /* 관찰 */
 .watch{width:100%;max-width:1240px;margin:0 auto;display:grid;gap:18px}
 .boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:28px 24px;align-items:start}
@@ -103,7 +108,7 @@ dialog{border:2.5px solid var(--line);border-radius:20px;background:#fff;color:v
 <script>
 {
 'use strict';
-const VERSION='1.5'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
+const VERSION='1.6'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
 const $=q=>document.querySelector(q), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick=a=>a[Math.random()*a.length|0];
@@ -171,6 +176,7 @@ function Engine(send,saved,local){
     if(fine(c))add(ch[0].by,3);return got;
   }
   const round=()=>{const sum=Object.fromEntries(G.order.map(id=>[id,0]));G.chains.forEach((_,c)=>Object.entries(points(c)).forEach(([id,k])=>sum[id]+=k));return sum};
+  const seen=(c,i)=>all0()||c<G.show.c||(c===G.show.c&&(i?i<=G.show.i:!!G.show.open)),all0=()=>G.phase==='end';
   function view(id){
     const v={ver:VERSION,phase:G.phase,me:id,gid:G.gid,step:G.step,steps:n()?steps():0,opts:G.opts,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,host:p.host,watch:!!p.watch,in:G.order.includes(p.id)}))};
     if(G.phase==='play'){
@@ -182,9 +188,10 @@ function Engine(send,saved,local){
       }
     }
     if(G.phase==='show'||G.phase==='end'){
-      v.show=G.show;v.lens=G.chains.map(c=>c.length);v.owners=G.chains.map((_,c)=>P(holder(c,0))?.name||'');
-      const{c,i}=G.show;if(i===G.chains[c].length-1)v.got={ok:fine(c),pts:Object.entries(points(c)).map(([id,k])=>[P(id)?.name||'',k]).sort((a,b)=>b[1]-a[1])};
+      v.show={c:G.show.c,i:G.show.i,open:!!G.show.open};v.lens=G.chains.map(c=>c.length);v.owners=G.chains.map((_,c)=>P(holder(c,0))?.name||'');
+      const{c,i}=G.show;if(G.show.at&&!G.show.open)v.left=Math.max(0,G.show.at-Date.now());if(i===G.chains[c].length-1&&G.show.open)v.got={ok:fine(c),pts:Object.entries(points(c)).map(([id,k])=>[P(id)?.name||'',k]).sort((a,b)=>b[1]-a[1])};
       if(G.phase==='end'){v.ok=G.chains.map((_,c)=>fine(c));v.score=Object.entries(round()).map(([id,k])=>({name:P(id)?.name||'',now:k,total:k+(P(id)?.total||0)})).sort((a,b)=>b.total-a.total||b.now-a.now)}
+      v.notes=Object.fromEntries(Object.entries(G.notes||{}).map(([k,l])=>[k,l.map(n=>({id:n.id,name:local?'':P(n.by)?.name||n.name,text:n.text,mine:n.by===id}))]));
       v.likes=Object.fromEntries(Object.entries(G.likes).map(([k,o])=>[k,[Object.keys(o).length,!!o[id]]]));
     }
     return v;
@@ -196,7 +203,7 @@ function Engine(send,saved,local){
     if(!all&&G.phase!=='show'&&G.phase!=='end')return;
     const s=sent[id]??=new Set;
     G.chains.forEach((ch,c)=>ch.forEach((e,i)=>{const k=key(c,i);
-      if((all||c<G.show.c||(c===G.show.c&&i<=G.show.i))&&!s.has(k)){s.add(k);send(id,{t:'e',k,e:{k:e.k,v:e.v,blank:e.blank,name:P(e.by)?.name||''}})}}));
+      if((all||seen(c,i))&&!s.has(k)){s.add(k);send(id,{t:'e',k,e:{k:e.k,v:e.v,blank:e.blank,name:P(e.by)?.name||''}})}}));
   }
   function begin(){G.done={};const s=secs();G.end=s&&!local?Date.now()+s*1000:0;
     if(kind(G.step)==='w'){G.words={};const used=new Set;holders().forEach(h=>G.words[h]=words(G.opts,used))}
@@ -209,7 +216,7 @@ function Engine(send,saved,local){
   }
   function advance(){
     if(!holders().every(h=>G.done[h]))return;
-    if(++G.step>=steps()){G.phase='show';G.show={c:0,i:0};G.end=0}else{begin();advance()}
+    if(++G.step>=steps()){G.phase='show';G.show={c:0,i:1};G.end=0}else{begin();advance()}
   }
   const api={G,view,push,secs,
     join(id,name,host,watch){let p=P(id);if(p){p.on=true;p.gone=false;delete sent[id]}else{
@@ -219,21 +226,28 @@ function Engine(send,saved,local){
     leave(id){const p=P(id);if(!p)return;p.on=false;if(G.phase==='lobby')G.players=G.players.filter(q=>q.on);push()},
     opts(o){Object.assign(G.opts,o);push()},
     start(){if(G.phase!=='lobby')return;G.players=G.players.filter(p=>p.on);const go=G.players.filter(p=>!p.watch);if(go.length<3||go.length>12)return;
-      G.order=go.map(p=>p.id);if(!local)shuffle(G.order);G.gid=rid(6);G.step=0;G.likes={};G.okay={};G.show=null;
+      G.order=go.map(p=>p.id);if(!local)shuffle(G.order);G.gid=rid(6);G.step=0;G.likes={};G.notes={};G.okay={};G.show=null;
       G.chains=Array.from({length:nc()},()=>[]);G.phase='play';begin();push()},
     ready(){const s=secs();G.end=s?Date.now()+s*1000:0;push()},
     act(id,m){
       if(m.t==='watch'&&G.phase==='lobby'){const p=P(id);if(p&&(m.v||G.players.filter(q=>!q.watch).length<12)){p.watch=!!m.v;push()}}
       if(m.t==='submit'&&G.phase==='play'&&m.gid===G.gid&&m.step===G.step){put(id,m.val);advance();push()}
-      if(m.t==='like'&&(G.phase==='show'||G.phase==='end')){const[g,c,i]=String(m.k).split('-');if(g!==G.gid||!G.chains[c]?.[i])return;const o=G.likes[key(+c,+i)]??={};o[id]?delete o[id]:o[id]=1;push()}
+      if(m.t==='like'&&(G.phase==='show'||G.phase==='end')){const[g,c,i]=String(m.k).split('-');if(g!==G.gid||!G.chains[c]?.[i]||!seen(+c,+i))return;const o=G.likes[key(+c,+i)]??={};o[id]?delete o[id]:o[id]=1;push()}
+      if((m.t==='note'||m.t==='unnote')&&(G.phase==='show'||G.phase==='end')){
+        const[g,c,i]=String(m.k).split('-').map((x,j)=>j?+x:x);if(g!==G.gid||!G.chains[c]?.[i]||!seen(c,i))return;
+        const l=(G.notes??={})[key(c,i)]??=[];
+        if(m.t==='unnote'){const at=l.findIndex(n=>n.id===m.id&&n.by===id);if(at<0)return;l.splice(at,1)}
+        else{const t=text(m.text,60);if(!t||l.length>=60||l.filter(n=>n.by===id).length>=15)return;l.push({id:rid(5),by:id,name:P(id)?.name||'',text:t})}
+        push();
+      }
     },
     skip(){if(G.phase!=='play')return;holders().forEach(h=>put(h,null));advance();push()},
-    next(){if(G.phase!=='show')return;const s=G.show;if(s.i<G.chains[s.c].length-1)s.i++;else if(s.c<G.chains.length-1){s.c++;s.i=0}else G.phase='end';push()},
+    next(){if(G.phase!=='show')return;const s=G.show,last=G.chains[s.c].length-1;if(s.i<last){if(++s.i===last)s.at=Date.now()+5000}else if(!s.open)return;else if(s.c<G.chains.length-1)G.show={c:s.c+1,i:1};else G.phase='end';push()},
     accept(c){if(G.phase!=='end'||!G.chains[c])return;(G.okay??={})[c]=!G.okay[c];push()},
     bye(id){const p=P(id);if(!p)return;p.gone=true;p.on=false;if(G.phase==='play'){put(id,null);advance()}if(G.phase==='lobby')G.players=G.players.filter(q=>q.on);push()},
     lobby(){if(G.phase==='end')return api.again();if(G.phase==='lobby')return;G.phase='lobby';G.end=0;G.players=G.players.filter(p=>p.on);push()},
     again(){if(G.phase!=='end')return;const got=round();for(const p of G.players)p.total=(p.total||0)+(got[p.id]||0);G.phase='lobby';G.players=G.players.filter(p=>p.on);push()},
-    tick(){if(G.phase==='play'&&G.end&&Date.now()>G.end+4000)api.skip()}
+    tick(){const s=G.show;if(G.phase==='show'&&s.at&&!s.open&&Date.now()>=s.at){s.open=true;push()}if(G.phase==='play'&&G.end&&Date.now()>G.end+4000)api.skip()}
   };
   return api;
 }
@@ -284,7 +298,7 @@ function host(name,saved){
     });
   };
   open();
-  every(()=>eng.tick(),500);
+  every(()=>eng.tick(),250);
   every(()=>{for(const id in conns)if(Date.now()-(conns[id].seen||0)>14000)conns[id].close()},4000);
 }
 let watching=!!store.get('watch',sessionStorage);const setWatch=v=>{watching=!!v;store.set('watch',watching,sessionStorage)};
@@ -314,7 +328,7 @@ function local(names){
   stop();mode='local';
   eng=Engine((id,m)=>{if(id===cur())queueMicrotask(()=>eng&&recv(m))},null,true);
   const cur=()=>{const G=eng?.G;return G&&G.phase==='play'?G.order[(G.step?G.step-(G.order.length%2?0:1):0)%G.order.length]:'p0'};
-  names.forEach((n,i)=>eng.join('p'+i,n,i===0));eng.opts(mineOpts);eng.start();every(()=>eng.tick(),500);awake();
+  names.forEach((n,i)=>eng.join('p'+i,n,i===0));eng.opts(mineOpts);eng.start();every(()=>eng.tick(),250);awake();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){awake();if(mode==='host'&&peer?.disconnected&&!peer.destroyed)peer.reconnect()}});
 
@@ -574,7 +588,7 @@ function watch(v){
   $('#who').innerHTML=people(v,p=>v.wait.includes(p.id)?'':'ok');
   document.querySelectorAll('.boxes section').forEach((box,c)=>{
     for(let j=box.querySelectorAll('.card').length;j<v.board[c];j++){const k=`${v.gid}-${c}-${j}`,e=E[k];if(!e)break;
-      box.querySelector('.note')?.remove();box.insertAdjacentHTML('beforeend',cardHTML(k,e));const el=box.lastElementChild;el.querySelector('.like').remove();if(e.k==='d')replay(el.querySelector('canvas'),e.v)}
+      box.querySelector('.note')?.remove();box.insertAdjacentHTML('beforeend',cardHTML(k,e));const el=box.lastElementChild;el.querySelector('.like').remove();el.querySelector('.talk').remove();if(e.k==='d')replay(el.querySelector('canvas'),e.v)}
   });
   tickClock();
 }
@@ -589,26 +603,41 @@ function tickClock(){
   const l=V.left-(performance.now()-V.at),s=Math.max(0,Math.ceil(l/1000));c.textContent=s;c.classList.toggle('hot',s<=10);
   const id=V.gid+V.step;if(l<=0&&V.task&&autoId!==id&&screen==='task'+id&&(eng||conn?.open)){autoId=id;submit()}
 }
-setInterval(tickClock,250);
-const cardHTML=(k,e)=>`<article class="card" data-key="${k}"><div class="who"><span>${esc(e.name)}${e.k==='w'?'의 말':e.k==='d'?'의 그림':'의 추측'}</span><button class="sm like" data-a="like" data-k="${k}" aria-pressed="false">빵 터짐 <b>0</b></button></div>${e.k==='d'?'<canvas></canvas>':`<div class="say ${e.k}">${esc(e.v)}</div>`}</article>`;
-function likes(v){document.querySelectorAll('.like').forEach(b=>{const[n,m]=v.likes[b.dataset.k]||[0,false];b.setAttribute('aria-pressed',m);b.lastElementChild.textContent=n})}
+setInterval(()=>{tickClock();const f=$('#five');if(f&&V?.left!=null)f.textContent=Math.max(1,Math.ceil((V.left-(performance.now()-V.at))/1000))},200);
+const noteDraft={}; // 쓰던 댓글은 화면이 바뀌어도 남는다
+const cardHTML=(k,e)=>`<article class="card" data-key="${k}"><div class="who"><span>${esc(e.name)}${e.k==='w'?'의 말':e.k==='d'?'의 그림':'의 추측'}</span><button class="sm like" data-a="like" data-k="${k}" aria-pressed="false">빵 터짐 <b>0</b></button></div>${e.k==='d'?'<canvas></canvas>':`<div class="say ${e.k}">${esc(e.v)}</div>`}<div class="talk"><ul class="notes"></ul><div class="row"><input class="grow note-in" data-k="${k}" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="댓글 달기" aria-label="${esc(e.name)}에게 댓글" value="${esc(noteDraft[k]||'')}"><button class="sm" data-a="note" data-k="${k}">남기기</button></div></div></article>`;
+function likes(v){document.querySelectorAll('.like').forEach(b=>{const[n,m]=v.likes[b.dataset.k]||[0,false];b.setAttribute('aria-pressed',m);b.lastElementChild.textContent=n});
+  document.querySelectorAll('.card .notes').forEach(u=>{
+    const k=u.closest('.card').dataset.key,l=v.notes?.[k]||[],sig=l.map(n=>n.id).join();if(u.dataset.sig===sig)return;u.dataset.sig=sig;
+    u.innerHTML=l.map(n=>`<li>${n.name?`<b>${esc(n.name)}</b> `:''}<span>${esc(n.text)}</span>${n.mine?`<button data-a="unnote" data-k="${k}" data-id="${esc(n.id)}" aria-label="내 댓글 지우기">지우기</button>`:''}</li>`).join('')})}
 function show(v){
   const{c,i}=v.show,s='show'+v.gid+c;
   if(screen!==s){screen=s;put(`<div class="show"><h2>${esc(v.owners[c])}의 상자를 열어요 (${c+1}/${v.lens.length})</h2><div class="stack" id="cards" style="gap:24px"></div></div><div class="bar">${eng?'<button data-a="next" id="next"></button>':'<span>방장이 한 장씩 열고 있어요</span>'}</div>`)}
   const box=$('#cards');
-  for(let j=box.children.length;j<=i;j++){const k=`${v.gid}-${c}-${j}`,e=E[k];if(!e)break;box.insertAdjacentHTML('beforeend',cardHTML(k,e));const el=box.lastElementChild;if(e.k==='d')replay(el.querySelector('canvas'),e.v);if(j)requestAnimationFrame(()=>el.scrollIntoView({block:'center',behavior:'smooth'}))}
-  if($('#next'))$('#next').textContent=i<v.lens[c]-1?'다음 장 열기':c<v.lens.length-1?'다음 상자':'결과 보기';
-  if(v.got&&!$('#got')&&box.children.length===v.lens[c]){box.insertAdjacentHTML('beforeend',`<div class="res" id="got"><div class="row"><span class="tag ${v.got.ok?'ok':''}">${v.got.ok?'무사 배달':'엉뚱 배달'}</span>${v.got.pts.length?v.got.pts.map(([n,k])=>`<b>${esc(n)} +${k}점</b>`).join(''):'<span>이번 상자는 점수가 없어요</span>'}</div></div>`)}
+  const typing=()=>document.activeElement?.matches?.('.note-in'),look=el=>typing()||requestAnimationFrame(()=>el.scrollIntoView({block:'center',behavior:'smooth'}));
+  for(let j=box.querySelectorAll('.card').length+1;j<=i&&!$('#wait');j++){const k=`${v.gid}-${c}-${j}`,e=E[k];if(!e)break;box.insertAdjacentHTML('beforeend',cardHTML(k,e));const el=box.lastElementChild;if(e.k==='d')replay(el.querySelector('canvas'),e.v);if(j>1)look(el)}
+  if(i===v.lens[c]-1){ // 마지막 장까지 열었으면 정답을 기다린다
+    if(!$('#wait')){box.insertAdjacentHTML('beforeend','<div id="wait"><p class="big">정답은 <b id="five">5</b>초 뒤에 공개돼요</p><p>기다리는 동안 댓글을 남겨 보세요.</p></div>')}
+    const k=`${v.gid}-${c}-0`,w=$('#wait');if(v.show.open&&E[k]&&!w.dataset.open){w.dataset.open=1;w.innerHTML='<p class="big">정답은</p>'+cardHTML(k,E[k]);look(w)}
+  }
+  if($('#next'))$('#next').disabled=i===v.lens[c]-1&&!v.show.open,$('#next').textContent=$('#next').disabled?'곧 정답이 나와요':i<v.lens[c]-1?'다음 장 열기':c<v.lens.length-1?'다음 상자':'결과 보기';
+  if(v.got&&!$('#got')&&$('#wait')?.dataset.open){box.insertAdjacentHTML('beforeend',`<div class="res" id="got"><div class="row"><span class="tag ${v.got.ok?'ok':''}">${v.got.ok?'무사 배달':'엉뚱 배달'}</span>${v.got.pts.length?v.got.pts.map(([n,k])=>`<b>${esc(n)} +${k}점</b>`).join(''):'<span>이번 상자는 점수가 없어요</span>'}</div></div>`)}
   likes(v);
 }
+const opened2=new Set;
+function unfold(c){
+  const box=$(`.inside[data-c="${c}"]`),b=$(`[data-a=unfold][data-c="${c}"]`),on=opened2.has(c);b.textContent=on?'접기':'펼쳐 보기';b.setAttribute('aria-expanded',on);
+  box.innerHTML='';if(on)for(let i=0;i<V.lens[c];i++){const k=`${V.gid}-${c}-${i}`,e=E[k];if(!e)continue;box.insertAdjacentHTML('beforeend',cardHTML(k,e));if(e.k==='d')still(box.lastElementChild.querySelector('canvas'),e.v)}
+  likes(V);
+}
 function end(v){
-  const s='end'+v.gid+v.ok.join();if(screen===s)return likes(v);const y=screen.startsWith('end')?scrollY:0;screen=s;
+  const s='end'+v.gid+v.ok.join();if(screen===s)return likes(v);const again=screen.startsWith('end'+v.gid),y=again?scrollY:0,typing=again&&document.activeElement?.matches?.('.note-in')?document.activeElement.dataset.k:'';if(!again)opened2.clear();screen=s;
   let best=null;for(const k in v.likes)if(E[k]&&v.likes[k][0]>(best?.n||0))best={k,n:v.likes[k][0]};
   put(`<div class="show"><h2>배달 결과</h2>
   <section class="res"><b>점수판</b><ol class="score">${v.score.map(p=>`<li><b>${1+v.score.filter(q=>q.total>p.total).length}등</b><span class="grow">${esc(p.name)}</span>${p.total!==p.now?`<span class="note">이번 판 +${p.now}</span>`:''}<strong>${p.total}점</strong></li>`).join('')}</ol><p class="note">원래 말을 맞힌 사람 2점, 그 그림을 그린 사람 1점, 마지막까지 맞으면 상자 주인 3점이에요.</p></section>${best?`<div class="stack"><b>가장 빵 터진 한 장</b><div id="best">${cardHTML(best.k,E[best.k])}</div></div>`:''}
-  ${v.lens.map((n,c)=>{const a=E[`${v.gid}-${c}-0`],z=E[`${v.gid}-${c}-${n-1}`];if(!a||!z)return'';const ok=v.ok[c],same=norm(a.v)===norm(z.v);return`<section class="res"><div class="row"><b class="grow">${esc(v.owners[c])}의 상자</b><span class="tag ${ok?'ok':''}">${ok?'무사 배달':'엉뚱 배달'}</span></div><div class="big" style="font-size:25px;line-height:1.25">${esc(a.v)} → ${esc(z.v)}</div><div class="row"><button class="sm" data-a="save" data-c="${c}">그림으로 저장</button>${eng&&!same?`<button class="sm" data-a="accept" data-c="${c}">${ok?'정답 인정 취소':'정답으로 인정'}</button>`:''}</div></section>`}).join('')}</div>
+  ${v.lens.map((n,c)=>{const a=E[`${v.gid}-${c}-0`],z=E[`${v.gid}-${c}-${n-1}`];if(!a||!z)return'';const ok=v.ok[c],same=norm(a.v)===norm(z.v);return`<section class="res"><div class="row"><b class="grow">${esc(v.owners[c])}의 상자</b><span class="tag ${ok?'ok':''}">${ok?'무사 배달':'엉뚱 배달'}</span></div><div class="big" style="font-size:25px;line-height:1.25">${esc(a.v)} → ${esc(z.v)}</div><div class="row"><button class="sm" data-a="unfold" data-c="${c}" aria-expanded="false">펼쳐 보기</button><button class="sm" data-a="save" data-c="${c}">그림으로 저장</button>${eng&&!same?`<button class="sm" data-a="accept" data-c="${c}">${ok?'정답 인정 취소':'정답으로 인정'}</button>`:''}</div><div class="inside stack" data-c="${c}"></div></section>`}).join('')}</div>
   <div class="bar">${eng?'<button data-a="again">한 판 더</button>':'<span>방장이 다음 판을 열 수 있어요</span>'}</div>`);
-  if(best&&E[best.k].k==='d')(y?still:replay)($('#best canvas'),E[best.k].v);likes(v);if(y)scrollTo(0,y);
+  if(best&&E[best.k].k==='d')(y?still:replay)($('#best canvas'),E[best.k].v);opened2.forEach(unfold);likes(v);if(y)scrollTo(0,y);if(typing){const t=$(`.note-in[data-k="${typing}"]`);t?.focus({preventScroll:true});t?.setSelectionRange(t.value.length,t.value.length)}
 }
 async function saveChain(c){
   const list=Array.from({length:V.lens[c]},(_,i)=>E[`${V.gid}-${c}-${i}`]).filter(Boolean),w=800,hs=list.map(e=>e.k==='d'?600:130),cv=document.createElement('canvas');
@@ -645,6 +674,9 @@ const A={
   undo(){Pad.undo()},redo(){Pad.redo()},
   clear(){if(Date.now()-sure<2500){Pad.clear();sure=0}else{sure=Date.now();say('한 번 더 누르면 모두 지워요.',2400)}},
   pen(b){penOnly=!penOnly;b.setAttribute('aria-pressed',penOnly)},
+  unfold(b){const c=+b.dataset.c;opened2.has(c)?opened2.delete(c):opened2.add(c);unfold(c)},
+  note(b){const k=b.dataset.k,i=b.parentElement.querySelector('.note-in'),t=text(i.value,60);if(!t)return say('댓글을 먼저 적어 주세요.');if(!eng&&!conn?.open)return say('연결이 잠깐 끊겼어요. 다시 잇는 중이에요.');act({t:'note',k,text:t});delete noteDraft[k];document.querySelectorAll(`.note-in[data-k="${k}"]`).forEach(x=>x.value='')},
+  unnote(b){act({t:'unnote',k:b.dataset.k,id:b.dataset.id})},
   like(b){act({t:'like',k:b.dataset.k})},save(b){saveChain(+b.dataset.c)},
   quit(){leave()},back(){askBack()},stay(){dlg.close()},
   tolobby(){dlg.close();eng?.lobby()},
@@ -675,7 +707,8 @@ const setOpt=o=>{if(screen==='localform'){Object.assign(mineOpts,o);store.set('o
 const mark=b=>document.querySelectorAll(`[data-a=${b.dataset.a}]`).forEach(x=>x.setAttribute('aria-pressed',x===b));
 const nameOf=()=>{const n=text($('#name').value,10);if(!n){say('이름을 먼저 적어 주세요.');$('#name').focus();return''}store.set('name',n);return n};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.tagName==='INPUT'){if(e.target.id==='ans')A.submit();else if(e.target.id==='code')A.join()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.tagName==='INPUT'){if(e.target.matches('.note-in'))return A.note(e.target.nextElementSibling);if(e.target.id==='ans')A.submit();else if(e.target.id==='code')A.join()}});
+document.addEventListener('input',e=>{if(e.target.matches('.note-in'))noteDraft[e.target.dataset.k]=e.target.value});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 /* 새로고침해도 하던 방으로 돌아온다 */
