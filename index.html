@@ -63,6 +63,11 @@ canvas.pad{touch-action:none;cursor:crosshair}
 .tools i{display:block;border-radius:50%;background:currentColor}
 @media(orientation:portrait){.play{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}.tools{grid-template-columns:repeat(auto-fit,minmax(44px,48px));justify-content:center}.tools .wide{grid-column:span 2}}
 @media(max-height:560px) and (orientation:landscape){.tools{grid-template-columns:repeat(4,44px);gap:6px}.tools button{min-height:44px}.tools .wide{grid-column:span 2}}
+/* 관찰 */
+.watch{width:100%;max-width:1240px;margin:0 auto;display:grid;gap:18px}
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:28px 24px;align-items:start}
+.boxes h3{font:400 23px/1.2 Jua,sans-serif;margin:0;border-bottom:2.5px solid var(--line);padding-bottom:8px}
+.boxes .say{font-size:24px;padding:12px 16px}
 /* 공개 */
 .show{width:100%;max-width:760px;margin:0 auto;display:grid;gap:18px;padding-bottom:96px}
 .card{display:grid;gap:8px}
@@ -130,9 +135,9 @@ function Engine(send,saved,local){
   const key=(c,i)=>G.gid+'-'+c+'-'+i;
   const holders=()=>Array.from({length:nc()},(_,c)=>holder(c,G.step));
   function view(id){
-    const v={phase:G.phase,me:id,gid:G.gid,step:G.step,steps:n()?steps():0,opts:G.opts,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,host:p.host}))};
+    const v={phase:G.phase,me:id,gid:G.gid,step:G.step,steps:n()?steps():0,opts:G.opts,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,host:p.host,watch:!!p.watch,in:G.order.includes(p.id)}))};
     if(G.phase==='play'){
-      const c=taskOf(id);
+      const c=taskOf(id);if(!G.order.includes(id)){v.board=G.chains.map(c=>c.length);v.owners=G.chains.map((_,c)=>P(holder(c,0))?.name||'')}
       v.wait=holders().filter(h=>!G.done[h]);v.left=G.end?Math.max(0,G.end-Date.now()):null;v.kind=kind(G.step);v.turn=P(holder(0,G.step))?.name;
       if(c>=0&&!G.done[id]){
         const ch=G.chains[c],last=ch[ch.length-1];
@@ -148,10 +153,11 @@ function Engine(send,saved,local){
   const push=()=>{for(const p of G.players)if(p.on){sendShown(p.id);send(p.id,{t:'v',v:view(p.id)})}api.onsave?.(G)};
   const sent={};
   function sendShown(id){
-    if(G.phase!=='show'&&G.phase!=='end')return;
+    const all=G.phase==='play'&&!G.order.includes(id); // 관찰자는 진행 중에도 모두 본다
+    if(!all&&G.phase!=='show'&&G.phase!=='end')return;
     const s=sent[id]??=new Set;
     G.chains.forEach((ch,c)=>ch.forEach((e,i)=>{const k=key(c,i);
-      if((c<G.show.c||(c===G.show.c&&i<=G.show.i))&&!s.has(k)){s.add(k);send(id,{t:'e',k,e:{k:e.k,v:e.v,blank:e.blank,name:P(e.by)?.name||''}})}}));
+      if((all||c<G.show.c||(c===G.show.c&&i<=G.show.i))&&!s.has(k)){s.add(k);send(id,{t:'e',k,e:{k:e.k,v:e.v,blank:e.blank,name:P(e.by)?.name||''}})}}));
   }
   function begin(){G.done={};const s=secs();G.end=s&&!local?Date.now()+s*1000:0;
     if(kind(G.step)==='w'){G.words={};holders().forEach(h=>G.words[h]=words(G.opts.level))}}
@@ -166,17 +172,18 @@ function Engine(send,saved,local){
     if(++G.step>=steps()){G.phase='show';G.show={c:0,i:0};G.end=0}else begin();
   }
   const api={G,view,push,secs,
-    join(id,name,host){let p=P(id);if(p){p.on=true;delete sent[id]}else{
+    join(id,name,host,watch){let p=P(id);if(p){p.on=true;delete sent[id]}else{
         name=text(name,10)||'손님';let nm=name,k=2;while(G.players.some(q=>q.name===nm))nm=name+k++;
-        if(G.players.length>=12)return false;G.players.push(p={id,name:nm,on:true,host:!!host})}
+        if(G.players.length>=30||(!watch&&G.players.filter(q=>!q.watch).length>=12))return false;G.players.push(p={id,name:nm,on:true,host:!!host,watch:!!watch})}
       push();return true},
     leave(id){const p=P(id);if(!p)return;p.on=false;if(G.phase==='lobby')G.players=G.players.filter(q=>q.on);push()},
     opts(o){Object.assign(G.opts,o);push()},
-    start(){if(G.phase!=='lobby')return;G.players=G.players.filter(p=>p.on);if(G.players.length<3)return;
-      G.order=G.players.map(p=>p.id);if(!local)shuffle(G.order);G.gid=rid(6);G.step=0;G.likes={};G.show=null;
+    start(){if(G.phase!=='lobby')return;G.players=G.players.filter(p=>p.on);const go=G.players.filter(p=>!p.watch);if(go.length<3||go.length>12)return;
+      G.order=go.map(p=>p.id);if(!local)shuffle(G.order);G.gid=rid(6);G.step=0;G.likes={};G.show=null;
       G.chains=Array.from({length:nc()},()=>[]);G.phase='play';begin();push()},
     ready(){const s=secs();G.end=s?Date.now()+s*1000:0;push()},
     act(id,m){
+      if(m.t==='watch'&&G.phase==='lobby'){const p=P(id);if(p&&(m.v||G.players.filter(q=>!q.watch).length<12)){p.watch=!!m.v;push()}}
       if(m.t==='submit'&&G.phase==='play'&&m.gid===G.gid&&m.step===G.step){put(id,m.val);advance();push()}
       if(m.t==='like'&&(G.phase==='show'||G.phase==='end')){const[g,c,i]=String(m.k).split('-');if(g!==G.gid||!G.chains[c]?.[i])return;const o=G.likes[key(+c,+i)]??={};o[id]?delete o[id]:o[id]=1;push()}
     },
@@ -227,7 +234,7 @@ function host(name,saved){
           const was=conns[ids[m.token]];
           if(was&&was!==c&&was.open&&!m.re&&Date.now()-was.seen<9000)return c.send({t:'dup'}); // 같은 브라우저의 다른 탭
           id=ids[m.token]??=rid(6);const old=conns[id];conns[id]=c;if(old&&old!==c)old.close();
-          if(!eng.join(id,m.name))c.send({t:'no',why:'방이 가득 찼어요. 12명까지 들어올 수 있어요.'});
+          if(!eng.join(id,m.name,false,!!m.watch))c.send({t:'no',why:'방이 가득 찼어요. 12명까지 할 수 있고, 관찰은 더 들어올 수 있어요.'});
         }else if(id&&conns[id]===c)eng.act(id,m);
       });
       c.on('close',()=>{if(id&&conns[id]===c){delete conns[id];eng?.leave(id)}});
@@ -237,6 +244,7 @@ function host(name,saved){
   every(()=>eng.tick(),500);
   every(()=>{for(const id in conns)if(Date.now()-(conns[id].seen||0)>14000)conns[id].close()},4000);
 }
+let watching=!!store.get('watch',sessionStorage);const setWatch=v=>{watching=!!v;store.set('watch',watching,sessionStorage)};
 function join(c,name){
   let re=store.get('room',sessionStorage)===c;stop();mode='guest';code=c;store.set('room',code,sessionStorage);say('방을 찾는 중이에요.',0);let fails=0,busy=false;
   const link=()=>{
@@ -247,8 +255,8 @@ function join(c,name){
   const dial=()=>{
     const k=conn=peer.connect(PRE+code,{reliable:true});
     const giveUp=setTimeout(()=>conn===k&&!k.open&&lost('timeout'),12000);
-    k.on('open',()=>{clearTimeout(giveUp);busy=false;fails=0;opened=true;alive=Date.now();say('');k.send({t:'hi',token,name,re});awake()});
-    k.on('data',m=>{if(conn===k){alive=Date.now();if(m?.t==='dup'){token=rid(20);store.set('token',token,sessionStorage);k.send({t:'hi',token,name})}else if(m&&typeof m==='object'){re=true;recv(m)}}});
+    k.on('open',()=>{clearTimeout(giveUp);busy=false;fails=0;opened=true;alive=Date.now();say('');k.send({t:'hi',token,name,re,watch:watching});awake()});
+    k.on('data',m=>{if(conn===k){alive=Date.now();if(m?.t==='dup'){token=rid(20);store.set('token',token,sessionStorage);k.send({t:'hi',token,name,watch:watching})}else if(m&&typeof m==='object'){re=true;recv(m)}}});
     k.on('close',()=>conn===k&&lost('close'));
   };
   const lost=why=>{
@@ -322,7 +330,7 @@ const COURIER=`<svg viewBox="0 0 520 380" role="img" aria-label="상자를 집�
 <path d="M420 196q16 16 32-2" fill="none" stroke="#1d2550" stroke-width="6" stroke-linecap="round"/><circle cx="404" cy="190" r="9" fill="#ff9d8a"/>
 <g transform="rotate(-5 220 180)"><path d="M112 92h214v188H112z" fill="#f2553a" stroke="#1d2550" stroke-width="6" stroke-linejoin="round"/><path d="M290 95h33v182h-33z" fill="#cf3d25"/><path d="M112 92l34-40h214l-34 40Z" fill="#ff8a70" stroke="#1d2550" stroke-width="6" stroke-linejoin="round"/><path d="M326 92l34-40v178l-34 50Z" fill="#b93420" stroke="#1d2550" stroke-width="6" stroke-linejoin="round"/>
 <path d="M136 122h140v118H136z" fill="#fff" stroke="#1d2550" stroke-width="5"/><path d="M160 214c-10-40 20-66 46-58 30 8 36 40 16 58M178 180v2M208 180v2M182 198q12 9 24 0M172 156l-10-16M222 158l14-14" fill="none" stroke="#2f5bea" stroke-width="6" stroke-linecap="round"/></g></g></svg>`;
-const people=(v,f)=>`<ul class="people">${v.players.map(p=>`<li class="${p.on?'':'off'} ${f?.(p)||''}">${esc(p.name)}${p.host&&mode!=='local'?' (방장)':''}</li>`).join('')}</ul>`;
+const people=(v,f)=>`<ul class="people">${v.players.filter(p=>!f||p.in).map(p=>`<li class="${p.on?'':'off'} ${f?.(p)||''}">${esc(p.name)}${p.host&&mode!=='local'?' (방장)':''}${p.watch?' · 관찰':''}</li>`).join('')}</ul>`;
 function put(html,fix){app.className=fix?'fix':'';app.innerHTML=html;scrollTo(0,0)}
 
 function home(){
@@ -330,7 +338,7 @@ function home(){
   put(`<div class="home">${COURIER}<div class="stack"><h1>엉뚱배달</h1><p>내 말이 그림이 되고, 그림이 다시 말이 돼요. 마지막에 상자를 열면 무엇이 와 있을까요?</p>
   <label>내 이름<input id="name" maxlength="10" autocomplete="off" value="${esc(store.get('name')||'')}"></label>
   ${q?'':'<button class="go" data-a="host">새 방 만들기</button>'}
-  <div class="row"><input id="code" class="grow" style="width:auto" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드" value="${esc(q.toUpperCase().slice(0,4))}"><button data-a="join" class="${q?'go':''}">들어가기</button></div>
+  <div class="row"><input id="code" class="grow" style="width:auto" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드" value="${esc(q.toUpperCase().slice(0,4))}"><button data-a="join" class="${q?'go':''}">들어가기</button><button data-a="joinwatch">관찰하기</button></div>
   <div class="row"><button class="sm" data-a="localform">기기 하나로 돌려 하기</button></div></div></div>`);
 }
 function localForm(){
@@ -342,12 +350,13 @@ function render(){
   const v=V;if(!v)return;const boss=!!eng;
   if(v.phase==='lobby'){
     if(mode==='local')return localForm();
-    screen='lobby';const url=location.origin+location.pathname+'?r='+code;const seg=(k,list)=>`<div class="row" role="group">${list.map(([x,t])=>`<button class="sm" data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${v.opts[k]===x}" ${boss?'':'disabled'}>${t}</button>`).join('')}</div>`;
+    screen='lobby';const mine=v.players.find(p=>p.id===v.me)||{},n=v.players.filter(p=>!p.watch).length,w=v.players.length-n;const url=location.origin+location.pathname+'?r='+code;const seg=(k,list)=>`<div class="row" role="group">${list.map(([x,t])=>`<button class="sm" data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${v.opts[k]===x}" ${boss?'':'disabled'}>${t}</button>`).join('')}</div>`;
     let qr='';if(boss)try{const q=qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({scalable:true,margin:0})}catch{}
     put(`<div class="col"><div class="row"><div class="grow"><p>방 코드</p><div class="code">${esc(code)}</div>${boss?'<button class="sm" data-a="share" style="margin-top:10px">초대 링크 보내기</button>':''}</div>${qr?`<div class="qr">${qr}</div>`:''}</div>
-    <h2>${v.players.length}명 모였어요</h2>${people(v)}
+    <h2>${n}명 모였어요${w?`, 관찰 ${w}명`:''}</h2>${people(v)}
+    <div class="row" role="group" aria-label="내 역할"><button class="sm" data-a="role" data-v="" aria-pressed="${!mine.watch}">나도 할래요</button><button class="sm" data-a="role" data-v="1" aria-pressed="${!!mine.watch}">관찰만 할래요</button></div>
     <div class="stack"><b>놀이 방식</b>${seg('mode',MODES)}<p>${MODES.find(m=>m[0]===v.opts.mode)?.[2]||''}</p><b>그리는 시간</b>${seg('draw',[[60,'60초'],[90,'90초'],[150,'150초'],[0,'제한 없음']])}<b>제시어</b>${seg('level',[['easy','쉬운 낱말'],['fun','엉뚱한 조합']])}</div>
-    ${boss?`<button class="go" data-a="start" ${v.players.length<3?'disabled':''}>${v.players.length<3?'3명부터 시작할 수 있어요':'시작하기'}</button><p class="note">게임이 끝날 때까지 이 화면을 켜 두세요. 방장이 나가면 모두 멈춰요.</p>`:'<p>방장이 시작하면 바로 넘어가요.</p>'}</div>`);
+    ${boss?`<button class="go" data-a="start" ${n<3?'disabled':''}>${n<3?'3명부터 시작할 수 있어요':'시작하기'}</button><p class="note">게임이 끝날 때까지 이 화면을 켜 두세요. 방장이 나가면 모두 멈춰요.</p>`:'<p>방장이 시작하면 바로 넘어가요.</p>'}</div>`);
     return;
   }
   if(v.phase==='play')return play(v);
@@ -360,6 +369,7 @@ function play(v){
     if(screen==='curtain'+id)return;screen='curtain'+id;
     put(`<div class="col" style="text-align:center"><h2>${esc(v.turn)} 차례예요</h2><p>기기를 건네받고, 다른 사람은 보지 않게 해 주세요.</p><button class="go" data-a="ready">받았어요</button></div>`);return;
   }
+  if(v.board)return watch(v);
   if(!v.task){
     const s='wait'+id;screen=s;
     put(`<div class="col"><h2>${v.players.some(p=>p.id===v.me)&&v.wait?'다른 상자를 기다리는 중':''}</h2>${people(v,p=>v.wait.includes(p.id)?'':'ok')}<p>파란 이름은 다 끝낸 사람이에요. 앞으로 ${v.steps-v.step-1}번 더 넘기면 열어 봐요.</p>
@@ -378,6 +388,17 @@ function play(v){
     Pad=pad($('#pad'),saved?.id===id?cleanDraw(saved.d):[],d=>store.set('draft',{id,d},sessionStorage),v.task.base||[],v.opts.mode==='dark');
     Pad.onpen=()=>$('#pen')?.setAttribute('aria-pressed',true);
   }
+  tickClock();
+}
+function watch(v){
+  const s='watch'+v.gid;
+  if(screen!==s){screen=s;put(`<div class="watch"><div class="top"><div><h2>관찰 중</h2><p id="prog"></p></div><div class="row"><div class="clock" id="clock"></div>${eng?'<button class="sm" data-a="skip">기다리지 않고 넘기기</button>':''}</div></div><div id="who"></div><div class="boxes">${v.owners.map((o,c)=>`<section class="stack"><h3>${esc(o)}의 상자</h3><p class="note">아직 비어 있어요</p></section>`).join('')}</div></div>`)}
+  $('#prog').textContent=`${v.steps}번 중 ${v.step+1}번째, 지금은 ${{w:'보낼 말을 고르는',d:'그림을 그리는',g:'그림을 맞히는'}[v.kind]} 중이에요. 본 것은 비밀로 해 주세요.`;
+  $('#who').innerHTML=people(v,p=>v.wait.includes(p.id)?'':'ok');
+  document.querySelectorAll('.boxes section').forEach((box,c)=>{
+    for(let j=box.querySelectorAll('.card').length;j<v.board[c];j++){const k=`${v.gid}-${c}-${j}`,e=E[k];if(!e)break;
+      box.querySelector('.note')?.remove();box.insertAdjacentHTML('beforeend',cardHTML(k,e));const el=box.lastElementChild;el.querySelector('.like').remove();if(e.k==='d')replay(el.querySelector('canvas'),e.v)}
+  });
   tickClock();
 }
 function submit(val){
@@ -426,7 +447,9 @@ let sure=0;
 const A={
   home(){stop();home()},localform:localForm,
   host(){const n=nameOf();if(n)host(n)},
-  join(){const n=nameOf(),c=$('#code').value.trim().toUpperCase();if(!n)return;if(!/^[A-Z]{4}$/.test(c))return say('방 코드는 영어 4글자예요.');join(c,n)},
+  join(){const n=nameOf(),c=$('#code').value.trim().toUpperCase();if(!n)return;if(!/^[A-Z]{4}$/.test(c))return say('방 코드는 영어 4글자예요.');setWatch(false);join(c,n)},
+  joinwatch(){const n=nameOf(),c=$('#code').value.trim().toUpperCase();if(!n)return;if(!/^[A-Z]{4}$/.test(c))return say('방 코드는 영어 4글자예요.');setWatch(true);join(c,n)},
+  role(b){setWatch(b.dataset.v);act({t:'watch',v:!!b.dataset.v})},
   addname(){const b=$('#names'),i=b.children.length;if(i<12)b.insertAdjacentHTML('beforeend',`<input id="n${i}" maxlength="10" autocomplete="off" aria-label="${i+1}번째 사람 이름" placeholder="${i+1}번째 사람">`)},
   local(){const l=[...$('#names').children].map(i=>text(i.value,10)).filter(Boolean);if(l.length<3)return say('이름을 3명 이상 적어 주세요.');store.set('names',l);local(l)},
   async share(){const url=location.origin+location.pathname+'?r='+code;try{if(navigator.share)return await navigator.share({title:'엉뚱배달',text:'엉뚱배달 방 코드 '+code,url})}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);say('초대 링크를 복사했어요.')}catch{say(url,9000)}},
