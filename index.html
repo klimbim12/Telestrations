@@ -39,8 +39,8 @@ label{font-weight:600;display:grid;gap:6px}
 .stack{display:grid;gap:14px}
 .note{font-size:15px}
 .code{font:400 clamp(54px,14vw,84px)/1 Jua,sans-serif;letter-spacing:.08em}
-.qr{background:#fff;padding:10px;border-radius:14px;width:150px;height:150px;flex:none}
-.qr svg{width:100%;height:100%;display:block}
+.qr{padding:14px 14px 8px;width:min(270px,100%);flex:none;display:grid;gap:6px;font-size:16px;margin-inline:auto 0}#dlg.wide{width:min(94vw,86dvh);text-align:center}#dlg.wide svg{width:min(100%,62dvh);height:auto;margin:auto;display:block}
+.qr svg{width:100%;height:auto;display:block}@media(max-width:560px){.qr{margin-inline:auto}}
 .people{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .people li{background:#fff;border-radius:99px;padding:6px 16px;font-weight:600}
 .people li.off{opacity:.45}
@@ -76,6 +76,7 @@ canvas.pad{touch-action:none;cursor:crosshair}
 .notes button{font-size:14px;border:0;background:none;min-height:36px;padding:2px 4px 2px 10px;text-decoration:underline}
 #wait{background:var(--blue);color:#fff;border-radius:16px;padding:18px 20px;display:grid;gap:8px}#wait .big{font-size:28px;line-height:1.2}#wait .say{background:var(--sun);color:var(--ink)}#wait .notes{color:var(--ink)}
 .inside:empty{display:none}
+.mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:14px}.mine figure{margin:0;display:grid;gap:8px}.mine canvas{width:100%;aspect-ratio:4/3;border:2px solid #dfe3f3;border-radius:12px;display:block}
 /* 관찰 */
 .watch{width:100%;max-width:1240px;margin:0 auto;display:grid;gap:18px}
 .boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:28px 24px;align-items:start}
@@ -109,7 +110,7 @@ dialog{border:2.5px solid var(--line);border-radius:20px;background:#fff;color:v
 <script>
 {
 'use strict';
-const VERSION='1.7'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
+const VERSION='1.8'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
 const $=q=>document.querySelector(q), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick=a=>a[Math.random()*a.length|0];
@@ -177,11 +178,12 @@ function Engine(send,saved,local){
     if(fine(c))add(ch[0].by,3);return got;
   }
   const round=()=>{const sum=Object.fromEntries(G.order.map(id=>[id,0]));G.chains.forEach((_,c)=>Object.entries(points(c)).forEach(([id,k])=>sum[id]+=k));return sum};
+  const watches=id=>id==='host'&&!!P(id)?.watch&&!G.order.includes(id);
   const seen=(c,i)=>all0()||c<G.show.c||(c===G.show.c&&(i?i<=G.show.i:!!G.show.open)),all0=()=>G.phase==='end';
   function view(id){
     const v={ver:VERSION,phase:G.phase,me:id,gid:G.gid,step:G.step,steps:n()?steps():0,opts:G.opts,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,host:p.host,watch:!!p.watch,in:G.order.includes(p.id)}))};
     if(G.phase==='play'){
-      const c=taskOf(id);if(!G.order.includes(id)){v.board=G.chains.map(c=>c.length);v.owners=G.chains.map((_,c)=>P(holder(c,0))?.name||'')}
+      const c=taskOf(id);if(watches(id)){v.board=G.chains.map(c=>c.length);v.owners=G.chains.map((_,c)=>P(holder(c,0))?.name||'')}
       v.wait=holders().filter(h=>!G.done[h]);v.left=G.end?Math.max(0,G.end-Date.now()):null;v.kind=kind(G.step);v.turn=P(holder(0,G.step))?.name;
       if(c>=0&&!G.done[id]){
         const ch=G.chains[c],last=ch[ch.length-1];
@@ -200,11 +202,11 @@ function Engine(send,saved,local){
   const push=()=>{for(const p of G.players)if(p.on){sendShown(p.id);send(p.id,{t:'v',v:view(p.id)})}api.onsave?.(G)};
   const sent={};
   function sendShown(id){
-    const all=G.phase==='play'&&!G.order.includes(id); // 관찰자는 진행 중에도 모두 본다
+    const all=G.phase==='play'&&watches(id); // 관찰하는 방장은 진행 중에도 모두 본다
     if(!all&&G.phase!=='show'&&G.phase!=='end')return;
     const s=sent[id]??=new Set;
     G.chains.forEach((ch,c)=>ch.forEach((e,i)=>{const k=key(c,i);
-      if((all||seen(c,i))&&!s.has(k)){s.add(k);send(id,{t:'e',k,e:{k:e.k,v:e.v,blank:e.blank,name:P(e.by)?.name||''}})}}));
+      if((all||seen(c,i))&&!s.has(k)){s.add(k);send(id,{t:'e',k,e:{k:e.k,v:e.v,blank:e.blank,mine:local||e.by===id,name:P(e.by)?.name||''}})}}));
   }
   function begin(){G.done={};const s=secs();G.end=s&&!local?Date.now()+s*1000:0;
     if(kind(G.step)==='w'){G.words={};const used=new Set;holders().forEach(h=>G.words[h]=words(G.opts,used))}
@@ -212,7 +214,8 @@ function Engine(send,saved,local){
   function put(id,val){
     const c=taskOf(id);if(c<0||G.done[id])return;
     const k=kind(G.step);let e={k,by:id};
-    if(k==='d'){const last=G.chains[c].at(-1);e.v=[...(last.k==='d'?last.v:[]),...cleanDraw(val)];e.blank=!e.v.length}else{e.v=text(val,40);e.blank=!e.v;if(e.blank)e.v=k==='w'?word(G.opts):'(아무 말도 못 적었어요)';if(k==='w')e.blank=false}
+    if(k==='d'){const last=G.chains[c].at(-1);e.v=[...(last.k==='d'?last.v:[]),...cleanDraw(val)];e.blank=!e.v.length}else if(k==='w'){const w=G.words[id];e.v=w.includes(val)?val:pick(w);e.blank=false}
+    else{e.v=text(val,40);e.blank=!e.v;if(e.blank)e.v='(아무 말도 못 적었어요)'}
     G.chains[c].push(e);G.done[id]=1;
   }
   function advance(){
@@ -220,9 +223,9 @@ function Engine(send,saved,local){
     if(++G.step>=steps()){G.phase='show';G.show={c:0,i:1};G.end=0}else{begin();advance()}
   }
   const api={G,view,push,secs,
-    join(id,name,host,watch){let p=P(id);if(p){p.on=true;p.gone=false;delete sent[id]}else{
+    join(id,name,host){let p=P(id);if(p){p.on=true;p.gone=false;delete sent[id]}else{
         name=text(name,10)||'손님';let nm=name,k=2;while(G.players.some(q=>q.name===nm))nm=name+k++;
-        if(G.players.length>=30||(!watch&&G.players.filter(q=>!q.watch).length>=12))return false;G.players.push(p={id,name:nm,on:true,host:!!host,watch:!!watch})}
+        if(G.players.length>=30||G.players.filter(q=>!q.watch).length>=12)return false;G.players.push(p={id,name:nm,on:true,host:!!host,watch:false})}
       push();return true},
     leave(id){const p=P(id);if(!p)return;p.on=false;if(G.phase==='lobby')G.players=G.players.filter(q=>q.on);push()},
     opts(o){Object.assign(G.opts,o);push()},
@@ -231,7 +234,7 @@ function Engine(send,saved,local){
       G.chains=Array.from({length:nc()},()=>[]);G.phase='play';begin();push()},
     ready(){const s=secs();G.end=s?Date.now()+s*1000:0;push()},
     act(id,m){
-      if(m.t==='watch'&&G.phase==='lobby'){const p=P(id);if(p&&(m.v||G.players.filter(q=>!q.watch).length<12)){p.watch=!!m.v;push()}}
+      if(m.t==='watch'&&id==='host'&&G.phase==='lobby'){const p=P(id);if(p&&(m.v||G.players.filter(q=>!q.watch).length<12)){p.watch=!!m.v;push()}}
       if(m.t==='submit'&&G.phase==='play'&&m.gid===G.gid&&m.step===G.step){put(id,m.val);advance();push()}
       if(m.t==='like'&&(G.phase==='show'||G.phase==='end')){const[g,c,i]=String(m.k).split('-');if(g!==G.gid||!G.chains[c]?.[i]||!seen(+c,+i))return;const o=G.likes[key(+c,+i)]??={};o[id]?delete o[id]:o[id]=1;push()}
       if((m.t==='note'||m.t==='unnote')&&(G.phase==='show'||G.phase==='end')){
@@ -292,7 +295,7 @@ function host(name,saved){
           const was=conns[ids[m.token]];
           if(was&&was!==c&&was.open&&!m.re&&Date.now()-was.seen<9000)return c.send({t:'dup'}); // 같은 브라우저의 다른 탭
           id=ids[m.token]??=rid(6);const old=conns[id];conns[id]=c;if(old&&old!==c)old.close();
-          if(!eng.join(id,m.name,false,!!m.watch))c.send({t:'no',why:'방이 가득 찼어요. 12명까지 할 수 있고, 관찰은 더 들어올 수 있어요.'});
+          if(!eng.join(id,m.name))c.send({t:'no',why:'방이 가득 찼어요. 12명까지 들어올 수 있어요.'});
         }else if(id&&conns[id]===c){if(m.t==='bye'){delete conns[id];eng.bye(id);setTimeout(()=>c.close(),300)}else eng.act(id,m)}
       });
       c.on('close',()=>{if(id&&conns[id]===c){delete conns[id];eng?.leave(id)}});
@@ -302,7 +305,6 @@ function host(name,saved){
   every(()=>eng.tick(),250);
   every(()=>{for(const id in conns)if(Date.now()-(conns[id].seen||0)>14000)conns[id].close()},4000);
 }
-let watching=!!store.get('watch',sessionStorage);const setWatch=v=>{watching=!!v;store.set('watch',watching,sessionStorage)};
 function join(c,name){
   let re=store.get('room',sessionStorage)===c;stop();mode='guest';code=c;store.set('room',code,sessionStorage);say('방을 찾는 중이에요.',0);let fails=0,busy=false;
   const link=()=>{
@@ -313,8 +315,8 @@ function join(c,name){
   const dial=()=>{
     const k=conn=peer.connect(PRE+code,{reliable:true});
     const giveUp=setTimeout(()=>conn===k&&!k.open&&lost('timeout'),12000);
-    k.on('open',()=>{clearTimeout(giveUp);busy=false;fails=0;opened=true;alive=Date.now();say('');k.send({t:'hi',token,name,re,watch:watching});awake()});
-    k.on('data',m=>{if(conn===k){alive=Date.now();if(m?.t==='dup'){token=rid(20);store.set('token',token,sessionStorage);k.send({t:'hi',token,name,watch:watching})}else if(m&&typeof m==='object'){re=true;recv(m)}}});
+    k.on('open',()=>{clearTimeout(giveUp);busy=false;fails=0;opened=true;alive=Date.now();say('');k.send({t:'hi',token,name,re});awake()});
+    k.on('data',m=>{if(conn===k){alive=Date.now();if(m?.t==='dup'){token=rid(20);store.set('token',token,sessionStorage);k.send({t:'hi',token,name})}else if(m&&typeof m==='object'){re=true;recv(m)}}});
     k.on('close',()=>conn===k&&lost('close'));
   };
   const lost=why=>{
@@ -553,7 +555,7 @@ function home(){
   put(`<div class="home">${COURIER}<div class="stack"><h1>엉뚱배달</h1><p>내 말이 그림이 되고, 그림이 다시 말이 돼요. 마지막에 상자를 열면 무엇이 와 있을까요?</p>
   <label>내 이름<input id="name" maxlength="10" autocomplete="off" value="${esc(store.get('name')||'')}"></label>
   ${q?'':'<button class="go" data-a="host">새 방 만들기</button>'}
-  <div class="row"><input id="code" class="grow" style="width:auto" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드" value="${esc(q.toUpperCase().slice(0,4))}"><button data-a="join" class="${q?'go':''}">들어가기</button><button data-a="joinwatch">관찰하기</button></div>
+  <div class="row"><input id="code" class="grow" style="width:auto" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드" value="${esc(q.toUpperCase().slice(0,4))}"><button data-a="join" class="${q?'go':''}">들어가기</button></div>
   <div class="row"><button class="sm" data-a="localform">기기 하나로 돌려 하기</button><span class="note">버전 ${VERSION}</span></div></div></div>`);
 }
 function localForm(){
@@ -563,20 +565,20 @@ function localForm(){
 }
 const MODES=[['basic','말과 그림','말을 그리고, 그림을 보고 다시 말로 적어요.'],['layer','겹쳐 그리기','한 장에 차례로 덧그리고, 마지막 사람이 무엇인지 맞혀요.'],['dark','깜깜 그리기','손을 떼면 내 선이 사라져요. 기억에 의지해 그려요.']];
 const seg3=(k,list,o,on)=>`<div class="row" role="group">${list.map(([x,t])=>`<button class="sm" data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${o[k]===x}" ${on?'':'disabled'}>${t}</button>`).join('')}</div>`;
-const options=(o,on)=>`<div class="stack" id="opts"><b>놀이 방식</b>${seg3('mode',MODES,o,on)}<p>${MODES.find(m=>m[0]===o.mode)?.[2]||''}</p><b>그리는 시간</b>${seg3('draw',[[60,'60초'],[90,'90초'],[150,'150초'],[0,'제한 없음']],o,on)}<b>제시어</b>${seg3('level',[['easy','쉬운 낱말'],['fun','엉뚱한 조합']],o,on)}${o.level==='easy'?`<b>낱말 주제 (여러 개 고를 수 있어요)</b><div class="row" role="group">${['',...Object.keys(TOPICS)].map(t=>`<button class="sm" data-a="topic" data-v="${t}" aria-pressed="${t?o.topics.includes(t):!o.topics.length}" ${on?'':'disabled'}>${t||'전체'}</button>`).join('')}</div>`:''}</div>`;
+const options=(o,on)=>`<div class="stack" id="opts"><b>놀이 방식</b>${seg3('mode',MODES,o,on)}<p>${MODES.find(m=>m[0]===o.mode)?.[2]||''}</p><b>그리는 시간</b>${seg3('draw',[[60,'60초'],[90,'90초'],[150,'150초'],[0,'제한 없음']],o,on)}<b>제시어</b>${seg3('level',[['easy','쉬운 낱말'],['fun','엉뚱한 조합']],o,on)}${o.level==='easy'?`<b>낱말 주제 (여러 개 고를 수 있어요)</b><div class="row" role="group">${['',...Object.keys(TOPICS)].map(t=>`<button class="sm" data-a="topic" data-v="${t}" aria-pressed="${t?o.topics.includes(t):!o.topics.length}" ${on?'':'disabled'}>${t||'무작위'}</button>`).join('')}</div>${o.topics.length?'':'<p>모든 주제에서 섞어 뽑아요.</p>'}`:''}</div>`;
 let mineOpts={draw:90,level:'fun',mode:'basic',topics:[],...store.get('opts')};
 let phase='';
 function render(){
   const v=V;if(!v)return;const boss=!!eng;
   if(mode==='guest'&&v.phase==='lobby'&&(phase==='play'||phase==='show'))say('방장이 모두 대기실로 불렀어요.');
-  phase=v.phase;if(dlg.open&&dlg.dataset.p!==phase)askBack();
+  phase=v.phase;if(dlg.open&&dlg.dataset.p==='qr'){if(phase!=='lobby')dlg.close()}else if(dlg.open&&dlg.dataset.p!==phase)askBack();
   if(v.phase==='lobby'){
     if(mode==='local')return localForm();
     const keep=screen==='lobby'?scrollY:0;screen='lobby';const mine=v.players.find(p=>p.id===v.me)||{},n=v.players.filter(p=>!p.watch).length,w=v.players.length-n;const url=location.origin+location.pathname+'?r='+code;
     let qr='';if(boss)try{const q=qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({scalable:true,margin:0})}catch{}
-    put(`<div class="col"><div class="row"><div class="grow"><p>방 코드</p><div class="code">${esc(code)}</div>${boss?'<button class="sm" data-a="share" style="margin-top:10px">초대 링크 보내기</button>':''}</div>${qr?`<div class="qr">${qr}</div>`:''}</div>
+    put(`<div class="col"><div class="row"><div class="grow"><p>방 코드</p><div class="code">${esc(code)}</div>${boss?'<button class="sm" data-a="share" style="margin-top:10px">초대 링크 보내기</button>':''}</div>${qr?`<button class="qr" data-a="bigqr" aria-label="QR 코드 크게 보기">${qr}<span>누르면 더 커져요</span></button>`:''}</div>
     <h2>${n}명 모였어요${w?`, 관찰 ${w}명`:''}</h2>${people(v)}
-    <div class="row" role="group" aria-label="내 역할"><button class="sm" data-a="role" data-v="" aria-pressed="${!mine.watch}">나도 할래요</button><button class="sm" data-a="role" data-v="1" aria-pressed="${!!mine.watch}">관찰만 할래요</button></div>
+    ${boss?`<div class="row" role="group" aria-label="내 역할"><button class="sm" data-a="role" data-v="" aria-pressed="${!mine.watch}">나도 할래요</button><button class="sm" data-a="role" data-v="1" aria-pressed="${!!mine.watch}">관찰만 할래요</button></div>`:''}
     ${options(v.opts,boss)}
     ${boss?`<button class="go" data-a="start" ${n<3?'disabled':''}>${n<3?'3명부터 시작할 수 있어요':'시작하기'}</button><p class="note">게임이 끝날 때까지 이 화면을 켜 두세요. 방장이 나가면 모두 멈춰요.</p>`:'<p>방장이 시작하면 바로 넘어가요.</p>'}<p class="note">버전 ${VERSION}${v.ver===VERSION?'':'. 방장과 버전이 달라요. 모두 새로고침해 주세요.'}</p></div>`);if(keep)scrollTo(0,keep);
     return;
@@ -605,13 +607,13 @@ function play(v){
   }
   if(v.board)return watch(v);
   if(!v.task){
-    const s='wait'+id;screen=s;
-    put(`<div class="col"><h2>${v.players.some(p=>p.id===v.me)&&v.wait?'다른 상자를 기다리는 중':''}</h2>${people(v,p=>v.wait.includes(p.id)?'':'ok')}<p>파란 이름은 다 끝낸 사람이에요. 앞으로 ${v.steps-v.step-1}번 더 넘기면 열어 봐요.</p>
+    const s='wait'+id,late=!v.players.find(p=>p.id===v.me)?.in;screen=s;
+    put(`<div class="col"><h2>${late?'지금은 게임 중이에요':'다른 상자를 기다리는 중'}</h2>${late?'<p>이번 판이 끝나면 다음 판부터 함께해요. 이 화면을 그대로 두면 돼요.</p>':''}${people(v,p=>v.wait.includes(p.id)?'':'ok')}<p>파란 이름은 다 끝낸 사람이에요. 앞으로 ${v.steps-v.step-1}번 더 넘기면 열어 봐요.</p>
     ${eng?'<button class="sm" data-a="skip" style="justify-self:start">기다리지 않고 넘기기</button>':''}<div class="clock" id="clock" style="justify-self:start"></div></div>`);tickClock();return;
   }
   if(screen==='task'+id)return;screen='task'+id;const sub='<button class="go" data-a="submit">보내기</button>';
   if(v.kind==='w'){
-    put(`<div class="col"><div class="top"><h2>무엇을 보낼까요?</h2><div class="clock" id="clock"></div></div><div class="stack">${v.task.words.map(w=>`<button data-a="word" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div><label>직접 적어도 돼요<input id="ans" maxlength="40" autocomplete="off"></label>${sub}</div>`);
+    put(`<div class="col"><div class="top"><h2>무엇을 보낼까요?</h2><div class="clock" id="clock"></div></div><div class="stack">${v.task.words.map(w=>`<button data-a="word" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>${v.left==null?'':'<p>시간 안에 고르지 않으면 셋 중 하나가 저절로 정해져요.</p>'}</div>`);
   }else if(v.kind==='g'){
     put(`<div class="play" style="grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)"><div class="top"><div class="big">${v.task.draw.length?'이 그림은 무엇일까요?':'그림이 오지 않았어요. 상상해서 적어 주세요'}</div><div class="clock" id="clock"></div></div><div class="area"><canvas id="look"></canvas></div><div class="row"><input id="ans" class="grow" style="width:auto" maxlength="40" autocomplete="off" placeholder="보이는 대로 적어요" aria-label="추측">${sub}</div></div>`,true);
     still($('#look'),v.task.draw,1600);
@@ -674,23 +676,35 @@ function unfold(c){
   box.innerHTML='';if(on)for(let i=0;i<V.lens[c];i++){const k=`${V.gid}-${c}-${i}`,e=E[k];if(!e)continue;box.insertAdjacentHTML('beforeend',cardHTML(k,e));if(e.k==='d')still(box.lastElementChild.querySelector('canvas'),e.v)}
   likes(V);
 }
+const myDrawings=v=>v.lens.flatMap((n,c)=>Array.from({length:n},(_,i)=>`${v.gid}-${c}-${i}`)).filter(k=>E[k]?.k==='d'&&E[k].mine&&!E[k].blank);
 function end(v){
   const s='end'+v.gid+v.ok.join();if(screen===s)return likes(v);const again=screen.startsWith('end'+v.gid),y=again?scrollY:0,typing=again&&document.activeElement?.matches?.('.note-in')?document.activeElement.dataset.k:'';if(!again)opened2.clear();screen=s;
-  let best=null;for(const k in v.likes)if(E[k]&&v.likes[k][0]>(best?.n||0))best={k,n:v.likes[k][0]};
+  const mine=myDrawings(v);let best=null;for(const k in v.likes)if(E[k]&&v.likes[k][0]>(best?.n||0))best={k,n:v.likes[k][0]};
   put(`<div class="show"><h2>배달 결과</h2>
   <section class="res"><b>점수판</b><ol class="score">${v.score.map(p=>`<li><b>${1+v.score.filter(q=>q.total>p.total).length}등</b><span class="grow">${esc(p.name)}</span>${p.total!==p.now?`<span class="note">이번 판 +${p.now}</span>`:''}<strong>${p.total}점</strong></li>`).join('')}</ol><p class="note">원래 말을 맞힌 사람 2점, 그 그림을 그린 사람 1점, 마지막까지 맞으면 상자 주인 3점이에요.</p></section>${best?`<div class="stack"><b>가장 빵 터진 한 장</b><div id="best">${cardHTML(best.k,E[best.k])}</div></div>`:''}
-  ${v.lens.map((n,c)=>{const a=E[`${v.gid}-${c}-0`],z=E[`${v.gid}-${c}-${n-1}`];if(!a||!z)return'';const ok=v.ok[c],same=norm(a.v)===norm(z.v);return`<section class="res"><div class="row"><b class="grow">${esc(v.owners[c])}의 상자</b><span class="tag ${ok?'ok':''}">${ok?'무사 배달':'엉뚱 배달'}</span></div><div class="big" style="font-size:25px;line-height:1.25">${esc(a.v)} → ${esc(z.v)}</div><div class="row"><button class="sm" data-a="unfold" data-c="${c}" aria-expanded="false">펼쳐 보기</button><button class="sm" data-a="save" data-c="${c}">그림으로 저장</button>${eng&&!same?`<button class="sm" data-a="accept" data-c="${c}">${ok?'정답 인정 취소':'정답으로 인정'}</button>`:''}</div><div class="inside stack" data-c="${c}"></div></section>`}).join('')}</div>
+  ${mine.length?`<section class="res"><div class="row"><b class="grow">${mode==='local'?'우리가 그린 그림':'내가 그린 그림'}</b>${mine.length>1?'<button class="sm go" data-a="savemine">모두 저장</button>':''}</div><div class="mine">${mine.map(k=>`<figure><canvas data-k="${k}"></canvas><button class="sm" data-a="savemine" data-k="${k}">${mode==='local'?esc(E[k].name)+' 그림 저장':'내 그림 저장'}</button></figure>`).join('')}</div></section>`:''}
+  ${v.lens.map((n,c)=>{const a=E[`${v.gid}-${c}-0`],z=E[`${v.gid}-${c}-${n-1}`];if(!a||!z)return'';const ok=v.ok[c],same=norm(a.v)===norm(z.v);return`<section class="res"><div class="row"><b class="grow">${esc(v.owners[c])}의 상자</b><span class="tag ${ok?'ok':''}">${ok?'무사 배달':'엉뚱 배달'}</span></div><div class="big" style="font-size:25px;line-height:1.25">${esc(a.v)} → ${esc(z.v)}</div><div class="row"><button class="sm" data-a="unfold" data-c="${c}" aria-expanded="false">펼쳐 보기</button><button class="sm" data-a="save" data-c="${c}">상자 통째로 저장</button>${eng&&!same?`<button class="sm" data-a="accept" data-c="${c}">${ok?'정답 인정 취소':'정답으로 인정'}</button>`:''}</div><div class="inside stack" data-c="${c}"></div></section>`}).join('')}</div>
   <div class="bar">${eng?'<button data-a="again">한 판 더</button>':'<span>방장이 다음 판을 열 수 있어요</span>'}</div>`);
-  if(best&&E[best.k].k==='d')(y?still:replay)($('#best canvas'),E[best.k].v);opened2.forEach(unfold);likes(v);if(y)scrollTo(0,y);if(typing){const t=$(`.note-in[data-k="${typing}"]`);t?.focus({preventScroll:true});t?.setSelectionRange(t.value.length,t.value.length)}
+  if(best&&E[best.k].k==='d')(y?still:replay)($('#best canvas'),E[best.k].v);document.querySelectorAll('.mine canvas').forEach(c=>still(c,E[c.dataset.k].v,600));opened2.forEach(unfold);likes(v);if(y)scrollTo(0,y);if(typing){const t=$(`.note-in[data-k="${typing}"]`);t?.focus({preventScroll:true});t?.setSelectionRange(t.value.length,t.value.length)}
 }
 async function saveChain(c){
   const list=Array.from({length:V.lens[c]},(_,i)=>E[`${V.gid}-${c}-${i}`]).filter(Boolean),w=800,hs=list.map(e=>e.k==='d'?600:130),cv=document.createElement('canvas');
   cv.width=w;cv.height=hs.reduce((a,b)=>a+b,110);const x=cv.getContext('2d');x.fillStyle='#ffd23f';x.fillRect(0,0,w,cv.height);x.fillStyle='#1d2550';x.font='44px Jua,sans-serif';x.fillText('엉뚱배달',40,70);
   let y=100;list.forEach((e,i)=>{x.fillStyle='#1d2550';x.font='22px Jua,sans-serif';x.fillText(e.name,40,y+22);
     if(e.k==='d'){const t=document.createElement('canvas');still(t,e.v,1440);x.drawImage(t,40,y+34,720,540)}else{let z=44;do x.font=`${z--}px Jua,sans-serif`;while(x.measureText(e.v).width>720&&z>14);x.fillText(e.v,40,y+80)}y+=hs[i]});
-  const blob=await new Promise(r=>cv.toBlob(r,'image/png')),file=new File([blob],'엉뚱배달.png',{type:'image/png'});
-  if(navigator.canShare?.({files:[file]})&&navigator.maxTouchPoints)try{return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);
+  await keep([png(cv,'엉뚱배달 상자')]);
+}
+// 누른 순간에 바로 파일을 만들어야 아이패드가 공유 창을 열어 준다
+const png=(cv,name)=>{const t=atob(cv.toDataURL('image/png').split(',')[1]),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);cv.width=0;return new File([b],name+'.png',{type:'image/png'})};
+// 아이패드와 휴대폰은 공유 창(이미지 저장), 컴퓨터는 내려받기
+async function keep(files){
+  if(navigator.maxTouchPoints&&navigator.canShare?.({files}))try{return await navigator.share({files})}catch(e){if(e.name==='AbortError')return}
+  for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9000);await new Promise(r=>setTimeout(r,250))}
+  say(files.length>1?`그림 ${files.length}장을 저장했어요.`:'그림을 저장했어요.');
+}
+async function saveMine(k){
+  const all=myDrawings(V),list=k?[k]:all;
+  await keep(list.map(q=>{const c=document.createElement('canvas');still(c,E[q].v,1600);return png(c,`엉뚱배달 ${E[q].name} ${all.indexOf(q)+1}`)}));
 }
 
 /* ---------- 누르기 ---------- */
@@ -698,9 +712,8 @@ let sure=0;
 const A={
   home(){stop();home()},localform:localForm,
   host(){const n=nameOf();if(n)host(n)},
-  join(){const n=nameOf(),c=$('#code').value.trim().toUpperCase();if(!n)return;if(!/^[A-Z]{4}$/.test(c))return say('방 코드는 영어 4글자예요.');setWatch(false);join(c,n)},
-  joinwatch(){const n=nameOf(),c=$('#code').value.trim().toUpperCase();if(!n)return;if(!/^[A-Z]{4}$/.test(c))return say('방 코드는 영어 4글자예요.');setWatch(true);join(c,n)},
-  role(b){setWatch(b.dataset.v);act({t:'watch',v:!!b.dataset.v})},
+  join(){const n=nameOf(),c=$('#code').value.trim().toUpperCase();if(!n)return;if(!/^[A-Z]{4}$/.test(c))return say('방 코드는 영어 4글자예요.');join(c,n)},
+  role(b){act({t:'watch',v:!!b.dataset.v})},
   addname(){const b=$('#names'),i=b.children.length;if(i<12)b.insertAdjacentHTML('beforeend',`<input id="n${i}" maxlength="10" autocomplete="off" aria-label="${i+1}번째 사람 이름" placeholder="${i+1}번째 사람">`)},
   local(){const l=[...$('#names').children].map(i=>text(i.value,10)).filter(Boolean);if(l.length<3)return say('이름을 3명 이상 적어 주세요.');store.set('names',l);local(l)},
   async share(){const url=location.origin+location.pathname+'?r='+code;try{if(navigator.share)return await navigator.share({title:'엉뚱배달',text:'엉뚱배달 방 코드 '+code,url})}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);say('초대 링크를 복사했어요.')}catch{say(url,9000)}},
@@ -723,8 +736,8 @@ const A={
   unfold(b){const c=+b.dataset.c;opened2.has(c)?opened2.delete(c):opened2.add(c);unfold(c)},
   note(b){const k=b.dataset.k,i=b.parentElement.querySelector('.note-in'),t=text(i.value,60);if(!t)return say('댓글을 먼저 적어 주세요.');if(!eng&&!conn?.open)return say('연결이 잠깐 끊겼어요. 다시 잇는 중이에요.');act({t:'note',k,text:t});delete noteDraft[k];document.querySelectorAll(`.note-in[data-k="${k}"]`).forEach(x=>x.value='')},
   unnote(b){act({t:'unnote',k:b.dataset.k,id:b.dataset.id})},
-  like(b){act({t:'like',k:b.dataset.k})},save(b){saveChain(+b.dataset.c)},
-  quit(){leave()},back(){askBack()},stay(){dlg.close()},
+  like(b){act({t:'like',k:b.dataset.k})},save(b){saveChain(+b.dataset.c)},savemine(b){saveMine(b.dataset.k)},
+  quit(){leave()},back(){askBack()},bigqr(b){dlg.className='wide';dlg.dataset.p='qr';dlg.innerHTML=`<h2>방 코드 ${esc(code)}</h2>${b.querySelector('svg').outerHTML}<p>카메라로 비추면 바로 들어올 수 있어요.</p><button data-a="stay" class="go">닫기</button>`;dlg.showModal()},stay(){dlg.close()},
   tolobby(){dlg.close();eng?.lobby()},
   relocal(){dlg.close();stop();localForm()}
 };
@@ -736,7 +749,7 @@ function askBack(){
   else if(boss&&on){t='어디로 돌아갈까요?';p=V.phase==='end'?'점수는 그대로 이어져요.':'대기실로 가면 모두 함께 돌아가고, 이번 판의 그림과 점수는 사라져요. 방을 닫으면 모두 나가게 돼요.';o=b('tolobby','모두 대기실로')+b('quit','방 닫고 첫 화면으로')}
   else if(boss){t='방을 닫을까요?';p='들어와 있는 사람도 모두 나가게 돼요.';o=b('quit','방 닫고 첫 화면으로')}
   else{t='방에서 나갈까요?';p=on&&V.phase==='play'&&V.players.find(q=>q.id===V.me)?.in?'다른 사람들은 계속해요. 내 차례는 빈칸으로 넘어가고, 같은 방 코드로 다시 들어올 수 있어요.':'같은 방 코드로 다시 들어올 수 있어요.';o=b('quit','첫 화면으로 나가기')}
-  dlg.dataset.p=V?.phase||'';dlg.innerHTML=`<h2>${t}</h2><p>${p}</p>${o}${b('stay','계속하기','go')}`;if(!dlg.open)dlg.showModal();
+  dlg.className='';dlg.dataset.p=V?.phase||'';dlg.innerHTML=`<h2>${t}</h2><p>${p}</p>${o}${b('stay','계속하기','go')}`;if(!dlg.open)dlg.showModal();
 }
 function leave(){
   if(dlg.open)dlg.close();
