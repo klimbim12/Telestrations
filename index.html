@@ -127,7 +127,7 @@ dialog{border:2.5px solid var(--line);border-radius:20px;background:#fff;color:v
 <script>
 {
 'use strict';
-const VERSION='1.9'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
+const VERSION='1.10'; // 새로 올릴 때마다 올리고 README 버전 기록에도 적는다
 const $=q=>document.querySelector(q), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pick=a=>a[Math.random()*a.length|0];
@@ -584,8 +584,9 @@ function localForm(){
 }
 const MODES=[['basic','말과 그림','말을 그리고, 그림을 보고 다시 말로 적어요.'],['layer','겹쳐 그리기','한 장에 차례로 덧그리고, 마지막 사람이 무엇인지 맞혀요.'],['dark','깜깜 그리기','손을 떼면 내 선이 사라져요. 기억에 의지해 그려요.']];
 const seg3=(k,list,o,on)=>`<div class="row" role="group">${list.map(([x,t])=>`<button class="sm" data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${o[k]===x}" ${on?'':'disabled'}>${t}</button>`).join('')}</div>`;
-const options=(o,on)=>`<div class="stack" id="opts"><b>놀이 방식</b>${seg3('mode',MODES,o,on)}<p>${MODES.find(m=>m[0]===o.mode)?.[2]||''}</p><b>그리는 시간</b>${seg3('draw',[[60,'60초'],[90,'90초'],[150,'150초'],[0,'제한 없음']],o,on)}<b>제시어</b>${seg3('level',[['easy','쉬운 낱말'],['fun','엉뚱한 조합']],o,on)}${o.level==='easy'?`<b>낱말 주제 (여러 개 고를 수 있어요)</b><div class="row" role="group">${['',...Object.keys(TOPICS)].map(t=>`<button class="sm" data-a="topic" data-v="${t}" aria-pressed="${t?o.topics.includes(t):!o.topics.length}" ${on?'':'disabled'}>${t||'무작위'}</button>`).join('')}</div>${o.topics.length?'':'<p>모든 주제에서 섞어 뽑아요.</p>'}`:''}</div>`;
-let mineOpts={draw:90,level:'fun',mode:'basic',topics:[],...store.get('opts')};
+const TIMES=[30,60,90];
+const options=(o,on)=>`<div class="stack" id="opts"><b>놀이 방식</b>${seg3('mode',MODES,o,on)}<p>${MODES.find(m=>m[0]===o.mode)?.[2]||''}</p><b>그리는 시간</b>${seg3('draw',TIMES.map(n=>[n,n+'초']),o,on)}<b>제시어</b>${seg3('level',[['easy','쉬운 낱말'],['fun','엉뚱한 조합']],o,on)}${o.level==='easy'?`<b>낱말 주제 (여러 개 고를 수 있어요)</b><div class="row" role="group">${['',...Object.keys(TOPICS)].map(t=>`<button class="sm" data-a="topic" data-v="${t}" aria-pressed="${t?o.topics.includes(t):!o.topics.length}" ${on?'':'disabled'}>${t||'무작위'}</button>`).join('')}</div>${o.topics.length?'':'<p>모든 주제에서 섞어 뽑아요.</p>'}`:''}</div>`;
+let mineOpts={draw:90,level:'fun',mode:'basic',topics:[],...store.get('opts')};if(!TIMES.includes(mineOpts.draw))mineOpts.draw=90; // 예전에 고른 150초, 제한 없음
 let phase='';
 function render(){
   const v=V;if(!v)return;const boss=!!eng;
